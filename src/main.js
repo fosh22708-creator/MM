@@ -87,7 +87,7 @@ for(let i=0;i<24;i++){
 // ---------- POST PROCESSING (Bloom AAA) ----------
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.55,0.7,0.82);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.32,0.55,0.85);
 composer.addPass(bloom);composer.addPass(new OutputPass());
 
 // ---------- STATE & UI ----------
@@ -96,8 +96,8 @@ const toast=(t)=>{const el=document.getElementById('toast');el.textContent=t;el.
 function setLights(on){
   lightsOn=on;
   materials.led.emissiveIntensity=on?3.2:0.05;materials.tail.emissiveIntensity=on?2.8:0.05;
-  bloom.strength=on?0.6:0.25;
-  car.userData.headlights.forEach(h=>{h.userData.beam.intensity=on?55:0;});
+  bloom.strength=on?0.38:0.18;
+  car.userData.headlights.forEach(h=>{h.userData.beam.intensity=on?22:0;});
   document.getElementById('btnLights').classList.toggle('on',on);
 }
 setLights(true);
@@ -175,7 +175,7 @@ addEventListener('keydown',e=>{
 });
 
 // loader fake progress
-let prog=0;const iv=setInterval(()=>{prog=Math.min(100,prog+Math.random()*22);document.getElementById('barFill').style.width=prog+'%';if(prog>=100){clearInterval(iv);setTimeout(()=>document.getElementById('loader').classList.add('hide'),250);}},180);
+let prog=0;const iv=setInterval(()=>{prog=Math.min(100,prog+Math.random()*22);const bar=document.getElementById('barFill');if(bar)bar.style.width=prog+'%';if(prog>=100){clearInterval(iv);setTimeout(()=>document.getElementById('loader').classList.add('hide'),250);}},180);
 
 // ---------- ANIMATE ----------
 const clock=new THREE.Clock();

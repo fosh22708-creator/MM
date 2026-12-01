@@ -15,8 +15,7 @@
 /* طبقة التعتيم + نافذة الإعدادات */
 #overlay{position:fixed;inset:0;z-index:29;background:#0007;opacity:0;pointer-events:none;transition:.3s}
 #overlay.show{opacity:1;pointer-events:auto}
-#settings{position:fixed;z-index:30;top:0;inset-inline-start:0;height:100dvh;width:min(340px,88vw);background:#0b111bdF;border-inline-end:1px solid #ffffff22;backdrop-filter:blur(20px);padding:18px;overflow-y:auto;transform:translateX(110%);transition:transform .38s cubic-bezier(.2,.9,.25,1);box-shadow:20px 0 60px #000;direction:rtl}
-[dir="rtl"] #settings{transform:translateX(-110%)}
+#settings{position:fixed;z-index:30;top:0;right:0;left:auto;height:100dvh;width:min(340px,88vw);background:#0b111bdF;border-left:1px solid #ffffff22;backdrop-filter:blur(20px);padding:18px;overflow-y:auto;transform:translateX(105%);transition:transform .38s cubic-bezier(.2,.9,.25,1);box-shadow:-20px 0 60px #000;direction:rtl}
 #settings.open{transform:translateX(0)!important}
 .s-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
 .s-head strong{font-size:19px;display:block}.s-head small{color:#8ea6c9;font-weight:700}

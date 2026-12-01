@@ -32,14 +32,14 @@ controls.maxPolarAngle=Math.PI/2+0.08;controls.minDistance=3.2;controls.maxDista
 controls.target.set(0,0.55,0);controls.autoRotate=true;controls.autoRotateSpeed=0.9;
 
 // ---------- LIGHTING (AAA studio) ----------
-scene.add(new THREE.HemisphereLight(0xbdd8ff,0x11141c,0.7));
-const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(6,9,4);key.castShadow=true;
+scene.add(new THREE.HemisphereLight(0xbdd8ff,0x11141c,0.35));
+if('environmentIntensity' in scene)scene.environmentIntensity=0.55;
+const key=new THREE.DirectionalLight(0xffffff,2.1);key.position.set(6,9,4);key.castShadow=true;
 key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=7;key.shadow.camera.bottom=-7;key.shadow.bias=-0.0004;scene.add(key);
-const rimBlue=new THREE.DirectionalLight(0x2e9bff,2.2);rimBlue.position.set(-7,4,-6);scene.add(rimBlue);
-const rimWarm=new THREE.DirectionalLight(0xff8c3a,1.1);rimWarm.position.set(-6,2,6);scene.add(rimWarm);
-const strip1=new THREE.RectAreaLight(0xffffff,5,10,0.4); // fallback visual via emissive planes below
+const rimBlue=new THREE.DirectionalLight(0x2e9bff,1.3);rimBlue.position.set(-7,4,-6);scene.add(rimBlue);
+const rimWarm=new THREE.DirectionalLight(0xff8c3a,0.7);rimWarm.position.set(-6,2,6);scene.add(rimWarm);
 // Light strips (visible reflections)
-function strip(x,y,z,ry,color=0xd8ecff){
+function strip(x,y,z,ry,color=0x5a7186){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(9,0.35),new THREE.MeshBasicMaterial({color}));
   m.position.set(x,y,z);m.lookAt(0,0.6,0);scene.add(m);return m;
 }
@@ -51,7 +51,7 @@ floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 const platform=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.8,0.14,72),new THREE.MeshPhysicalMaterial({color:0x111826,metalness:0.9,roughness:0.18,clearcoat:1,envMapIntensity:1.4}));
 platform.position.y=0.07;platform.receiveShadow=true;scene.add(platform);
 const ringTex=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.strokeStyle='#2e9bff';g.lineWidth=10;g.beginPath();g.arc(256,256,238,0,7);g.stroke();const t=new THREE.CanvasTexture(c);return t;})();
-const ring=new THREE.Mesh(new THREE.PlaneGeometry(9.6,9.6),new THREE.MeshBasicMaterial({map:ringTex,transparent:true,opacity:0.85}));
+const ring=new THREE.Mesh(new THREE.PlaneGeometry(9.6,9.6),new THREE.MeshBasicMaterial({map:ringTex,transparent:true,opacity:0.45}));
 ring.rotation.x=-Math.PI/2;ring.position.y=0.145;scene.add(ring);
 // floor grid rings
 for(let i=1;i<=4;i++){
@@ -87,7 +87,7 @@ for(let i=0;i<24;i++){
 // ---------- POST PROCESSING (Bloom AAA) ----------
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.32,0.55,0.85);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.22,0.4,0.9);
 composer.addPass(bloom);composer.addPass(new OutputPass());
 
 // ---------- STATE & UI ----------
@@ -96,7 +96,7 @@ const toast=(t)=>{const el=document.getElementById('toast');el.textContent=t;el.
 function setLights(on){
   lightsOn=on;
   materials.led.emissiveIntensity=on?3.2:0.05;materials.tail.emissiveIntensity=on?2.8:0.05;
-  bloom.strength=on?0.38:0.18;
+  bloom.strength=on?0.26:0.12;
   car.userData.headlights.forEach(h=>{h.userData.beam.intensity=on?22:0;});
   document.getElementById('btnLights').classList.toggle('on',on);
 }

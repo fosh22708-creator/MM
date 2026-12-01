@@ -130,7 +130,7 @@ document.getElementById('suspension').addEventListener('input',e=>{bodyPartsY=0.
 
 // camera views
 const views={
-  hero:{p:[6.2,2.2,6.8],t:[0,0.55,0]},front:{p:[7.5,1.1,0.2],t:[0,0.55,0]},side:{p:[0.2,1.2,8.2],t:[0,0.55,0]},
+  hero:{p:[6.4,1.45,5.0],t:[0,0.55,0]},front:{p:[7.8,1.0,0.0],t:[0,0.55,0]},side:{p:[0,0.85,8.6],t:[0,0.55,0]},
   rear:{p:[-7.2,1.8,-5.2],t:[0,0.6,0]},wheel:{p:[3.4,0.7,3.2],t:[1.4,0.35,0.7]},top:{p:[0.01,9.5,0.01],t:[0,0,0]}
 };
 let camAnim=null;
@@ -158,6 +158,20 @@ document.querySelectorAll('.env').forEach(b=>b.addEventListener('click',()=>{
 document.querySelectorAll('[data-count]').forEach(el=>{
   const end=parseFloat(el.dataset.count),dec=parseInt(el.dataset.dec||0);let v=0;const step=end/70;
   const iv=setInterval(()=>{v+=step;if(v>=end){v=end;clearInterval(iv);}el.textContent=v.toFixed(dec);},24);
+});
+
+// ---------- نافذة الإعدادات: فتح / إغلاق ----------
+const settingsEl=document.getElementById('settings'),overlayEl=document.getElementById('overlay');
+const setSettings=(open)=>{
+  settingsEl.classList.toggle('open',open);overlayEl.classList.toggle('show',open);
+  settingsEl.setAttribute('aria-hidden',String(!open));
+};
+document.getElementById('openSettings').addEventListener('click',()=>setSettings(true));
+document.getElementById('closeSettings').addEventListener('click',()=>setSettings(false));
+overlayEl.addEventListener('click',()=>setSettings(false));
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')setSettings(false);
+  if(e.key.toLowerCase()==='s'&&!e.metaKey&&!e.ctrlKey)setSettings(!settingsEl.classList.contains('open'));
 });
 
 // loader fake progress

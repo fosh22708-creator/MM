@@ -104,6 +104,9 @@ class BMW_OT_export(Operator):
     bl_idname = "bmw.export_glb"; bl_label = "📦 تصدير GLB"
     bl_options = {'REGISTER'}
     def execute(self, context):
+        # إغلاق الأبواب قبل التصدير حتى لا تُحفظ مفتوحة في الملف
+        context.scene.bmw_props.doors_open = 0.0
+        _set_doors(0.0)
         path = bpy.path.abspath(context.scene.bmw_props.export_path)
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True)
         self.report({'INFO'}, f"تم التصدير: {path}")

@@ -29,7 +29,7 @@ def build_bmw():
     CARBON  = mat("Carbon",     (0.012,0.014,0.018), metallic=0.6, roughness=0.35, coat=0.8)
     BGLOSS  = mat("BlackGloss", (0.004,0.005,0.008), metallic=0.8, roughness=0.12, coat=1.0)
     MATT    = mat("MatteBlack", (0.008,0.008,0.01), roughness=0.95)
-    GLASSM  = mat("Glass",      (0.004,0.008,0.014), metallic=0.9, roughness=0.05, coat=1.0)
+    GLASSM  = mat("Glass",      (0.01,0.02,0.035), metallic=0.4, roughness=0.06, coat=1.0, alpha=0.55)
     CHROME  = mat("DarkChrome", (0.11,0.13,0.16), metallic=1.0, roughness=0.22)
     TIREM   = mat("Tire",       (0.006,0.006,0.007), roughness=0.96)
     RIMM    = mat("RimBlack",   (0.008,0.009,0.011), metallic=0.0, roughness=0.32, coat=1.0)
@@ -66,13 +66,13 @@ def build_bmw():
         return sampled
 
     # ---------- جسم Loft بمقاطع عرضية ----------
-    def ring_points(s, radial, top_narrow, top_pow, narrow_pow):
+    def ring_points(s, radial, top_narrow, top_pow, narrow_pow, side_pow=0.70):
         x, w, y0, y1 = s
         mid = (y0+y1)/2; topH = y1-mid; botH = mid-y0
         pts = []
         for j in range(radial):
             th = j/radial*2*math.pi; co = math.cos(th); si = math.sin(th)
-            yy = w*math.copysign(abs(co)**0.70, co)
+            yy = w*math.copysign(abs(co)**side_pow, co)
             if si >= 0:
                 zz = mid + topH*(si**top_pow); yy *= 1-top_narrow*(si**narrow_pow)
             else:
@@ -80,11 +80,11 @@ def build_bmw():
             pts.append((x, yy, zz))
         return pts
 
-    def loft_obj(name, stations, material, radial=24, top_narrow=0.15, top_pow=0.85, narrow_pow=2, subdiv=2):
+    def loft_obj(name, stations, material, radial=24, top_narrow=0.15, top_pow=0.85, narrow_pow=2, subdiv=2, side_pow=0.70):
         sampled = cr_sample(stations, 48)
         verts = []; faces = []
         for s in sampled:
-            verts.extend(ring_points(s, radial, top_narrow, top_pow, narrow_pow))
+            verts.extend(ring_points(s, radial, top_narrow, top_pow, narrow_pow, side_pow))
         R = radial
         for i in range(len(sampled)-1):
             for j in range(R):
@@ -115,7 +115,16 @@ def build_bmw():
         (-1.00,0.99,0.19,0.955),(-1.45,1.01,0.19,0.96),(-1.90,1.00,0.20,0.955),(-2.25,0.94,0.24,0.93),
         (-2.42,0.80,0.32,0.88),(-2.47,0.55,0.42,0.80),
     ]
-    body = loft_obj("Body", BODY_ST, PAINT, radial=24, top_narrow=0.15)
+    body = loft_obj("Body", BODY_ST, PAINT, radial=24, top_narrow=0.10, side_pow=1.18)
+
+    # فتحات أقواس عجلات حقيقية (Boolean) — معيار أساسي في نماذج الألعاب
+    for _wx in (1.45,-1.45):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.448, depth=2.4, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
+        _cut = bpy.context.active_object; _cut.name = "ArchCut"
+        _mod = body.modifiers.new("Arch", 'BOOLEAN'); _mod.operation = 'DIFFERENCE'; _mod.solver = 'EXACT'; _mod.object = _cut
+        bpy.context.view_layer.objects.active = body
+        bpy.ops.object.modifier_apply(modifier=_mod.name)
+        bpy.data.objects.remove(_cut, do_unlink=True)
 
     # مقصورة زجاجية أنحف وأكثر انسيابية
     CABIN_ST = [
@@ -197,6 +206,8 @@ def build_bmw():
         box("DiffuserFin", (-2.48,fy,0.22), (0.18,0.018,0.14), CARBON, 0.006)
     for sz in (-1,1):
         box("TailLight", (-2.495,sz*0.56,0.78), (0.05,0.64,0.075), TAILM, 0.02)
+        for _ty in (0.42,0.56,0.70):
+            box("TailSeg", (-2.525,sz*_ty,0.78), (0.02,0.014,0.07), BGLOSS, 0.004)
         box("TailStrip", (-2.50,sz*0.30,0.795), (0.04,0.14,0.03), TAILM, 0.008)
         box("Reflector", (-2.52,sz*0.80,0.42), (0.025,0.02,0.11), TAILM, 0.008)
     for zz in (-0.62,-0.42,0.42,0.62):
@@ -215,13 +226,14 @@ def build_bmw():
         gill = box("Gill", (1.06,sz*0.965,0.66), (0.07,0.045,0.28), BGLOSS, 0.018); gill.rotation_euler = (0,-0.16,0)
         box("GillChrome", (1.10,sz*0.975,0.66), (0.03,0.02,0.20), CHROME, 0.006)
         box("WindowTrim", (-0.30,sz*0.748,0.985), (2.05,0.022,0.032), CHROME, 0.008, rot=(0,0.012,0))
-        # قوس عجلة أسود (نصف حلقة فوق كل عجلة)
+        # قوس عجلة أسود على حافة الفتحة الحقيقية
         for wx in (1.45,-1.45):
-            arch = torus("ArchTrim", (wx,sz*0.965,0.365), 0.415, 0.026, MATT, maj=40, mino=10)
+            _ay = 0.955 if wx > 0 else 1.0
+            arch = torus("ArchTrim", (wx,sz*_ay,0.365), 0.452, 0.02, MATT, maj=40, mino=10)
             bpy.context.view_layer.objects.active = arch
             import bmesh as _abm
             _ab = _abm.new(); _ab.from_mesh(arch.data)
-            _del = [v for v in _ab.verts if v.co.z < 0.30]
+            _del = [v for v in _ab.verts if v.co.z < 0.33]
             _abm.ops.delete(_ab, geom=_del, context='VERTS')
             _ab.to_mesh(arch.data); _ab.free()
 
@@ -236,7 +248,7 @@ def build_bmw():
     box("Console", (0.05,0,0.82), (0.85,0.26,0.14), CARBON, 0.04)
 
     # ---------- أبواب منحنية (أصلها عند المفصلة الأمامية) ----------
-    def door_obj(name, sz):
+    def door_obj(name, sz, material=None, xscale=1.0, yscale=1.0, thmul=1.0, z_off=0.0):
         sampled = cr_sample(BODY_ST, 50)
         st = [s for s in sampled if -0.83 <= s[0] <= 0.69]
         steps=12; verts=[]; faces=[]
@@ -244,11 +256,11 @@ def build_bmw():
         for s in st:
             x,w,y0,y1=s; mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
             for j in range(steps+1):
-                th=-1.04+2.08*j/steps; co=math.cos(th); si=math.sin(th)
-                yy=w*math.copysign(abs(co)**0.70,co)
-                if si>=0: zz=mid+topH*(si**0.85); yy*=1-0.15*si*si
+                th=(-1.04+2.08*j/steps)*thmul; co=math.cos(th); si=math.sin(th)
+                yy=w*math.copysign(abs(co)**1.18,co)
+                if si>=0: zz=mid+topH*(si**0.85); yy*=1-0.10*si*si
                 else: zz=mid+botH*si
-                verts.append((x-hinge[0], sz*yy-hinge[1], zz))
+                verts.append(((x-hinge[0])*xscale, sz*(yy*yscale)-hinge[1], zz+z_off))
         cols=steps+1
         for i in range(len(st)-1):
             for j in range(steps):
@@ -257,8 +269,10 @@ def build_bmw():
         uvl=me.uv_layers.new(name="UVMap")
         for loop in me.loops: uvl.data[loop.index].uv=(verts[loop.vertex_index][0]+0.5, verts[loop.vertex_index][2])
         ob=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(ob)
-        ob.location=hinge; set_mat(ob,PAINT); smooth(ob)
+        ob.location=hinge; set_mat(ob, material or PAINT); smooth(ob)
         return ob
+    gapR = door_obj("DoorGap_R", 1, MATT, xscale=1.05, yscale=0.998, thmul=1.07, z_off=-0.001)
+    gapL = door_obj("DoorGap_L", -1, MATT, xscale=1.05, yscale=0.998, thmul=1.07, z_off=-0.001)
     doorR = door_obj("Door_R", 1); doorL = door_obj("Door_L", -1)
     # أيدي أبواب مدمجة تتحرك مع الباب (أبناء للأبواب)
     for sz, door in ((1,doorR),(-1,doorL)):
@@ -272,6 +286,11 @@ def build_bmw():
         t = torus("Tire_tmp", (0,0,0), 0.272, 0.093, TIREM)
         for v in t.data.vertices: v.co.z *= 1.55
         parts.append(t)
+        # مداس: كتل مائلة متناوبة حول المحيط
+        for _i in range(30):
+            _a = _i/30*2*math.pi
+            _tb = box("Tread_tmp", (math.cos(_a)*0.360, 0, math.sin(_a)*0.360), (0.012,0.245,0.048), TIREM, bevel=0.003, rot=(0.30 if _i%2 else -0.30, -_a, 0))
+            parts.append(_tb)
         # حافة جنط فضية مصقولة عند الوجه الخارجي
         for _ls in (1,-1):
             lip = torus("Lip_tmp", (0,_ls*0.20,0), 0.282, 0.015, CHROME); parts.append(lip)

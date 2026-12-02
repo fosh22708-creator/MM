@@ -73,7 +73,7 @@ const particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0x7db9ff,s
 scene.add(particles);
 
 // ---------- CAR ----------
-const car=createBMW();car.position.y=0.14;scene.add(car);
+const car=await createBMW();car.position.y=0.14;scene.add(car);
 let bodyPartsY=0.14;
 
 // exhaust smoke
@@ -95,7 +95,7 @@ let doorsOpen=false,lightsOn=true,engineOn=false,doorAngle={v:0},spin=true;
 const toast=(t)=>{const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200);};
 function setLights(on){
   lightsOn=on;
-  materials.led.emissiveIntensity=on?3.2:0.05;materials.tail.emissiveIntensity=on?2.8:0.05;
+  if(materials.led)materials.led.emissiveIntensity=on?3.2:0.05; if(materials.tail)materials.tail.emissiveIntensity=on?2.8:0.05;
   bloom.strength=on?0.26:0.12;
   car.userData.headlights.forEach(h=>{h.userData.beam.intensity=on?22:0;});
   document.getElementById('btnLights').classList.toggle('on',on);
@@ -104,7 +104,7 @@ setLights(true);
 
 document.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.sw').forEach(x=>x.classList.remove('active'));b.classList.add('active');
-  materials.paint.color.setHex(parseInt(b.dataset.color));
+  if(materials.paint)materials.paint.color.setHex(parseInt(b.dataset.color));
   document.getElementById('colorName').textContent=b.dataset.name+' Metallic';
   toast('🎨 اللون: '+b.dataset.name);
 }));
@@ -125,7 +125,7 @@ document.getElementById('btnEngine').addEventListener('click',e=>{
     }catch(_){}
   }else if(e.currentTarget._nodes){e.currentTarget._nodes.forEach(n=>{try{n.stop?n.stop():n.disconnect()}catch(_){}});}
 });
-document.getElementById('clearcoat').addEventListener('input',e=>{materials.paint.clearcoat=e.target.value/100;materials.paint.roughness=0.35-(e.target.value/100)*0.22;});
+document.getElementById('clearcoat').addEventListener('input',e=>{if(!materials.paint)return; if('clearcoat' in materials.paint)materials.paint.clearcoat=e.target.value/100; materials.paint.roughness=0.35-(e.target.value/100)*0.22;});
 document.getElementById('suspension').addEventListener('input',e=>{bodyPartsY=0.05+(e.target.value/100)*0.22;});
 
 // camera views

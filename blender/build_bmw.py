@@ -24,7 +24,7 @@ def mat(name, color, metallic=0.0, roughness=0.4, coat=0.0, emission=None, estr=
         m.surface_render_method = 'DITHERED'
     return m
 
-PAINT   = mat("Paint",      (0.72,0.82,0.012), metallic=0.0, roughness=0.32, coat=1.0)
+PAINT   = mat("Paint",      (0.46,0.66,0.008), metallic=0.05, roughness=0.27, coat=1.0)
 CARBON  = mat("Carbon",     (0.012,0.014,0.018), metallic=0.6, roughness=0.35, coat=0.8)
 BGLOSS  = mat("BlackGloss", (0.004,0.005,0.008), metallic=0.8, roughness=0.12, coat=1.0)
 MATT    = mat("MatteBlack", (0.008,0.008,0.01), roughness=0.95)
@@ -74,14 +74,14 @@ def body_profile(s, th):
     x,w,y0,y1 = s
     mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
     co=math.cos(th); si=math.sin(th)
-    yy = w*math.copysign(abs(co)**0.55, co)
+    yy = w*math.copysign(abs(co)**0.34, co)
     if si>=0:
-        zz = mid + topH*(si**0.80)
-        yy *= 1-0.06*(si**2)
-        yy *= 1-0.16*math.exp(-((si-0.72)/0.09)**2)  # خط كتف حاد
+        zz = mid + topH*(si**0.58)
+        yy *= 1-0.025*(si**2)
+        yy *= 1-0.13*math.exp(-((si-0.68)/0.075)**2)  # خط كتف حاد وواضح
     else:
         zz = mid + botH*si
-        yy *= 1-0.12*(si**2)  # دسّ القاع للداخل
+        yy *= 1-0.17*(si**2)  # دسّ القاع للداخل بقوة
     return yy, zz
 
 # ---------- جسم Loft بمقاطع عرضية ----------
@@ -132,12 +132,12 @@ def loft_obj(name, stations, material, radial=24, top_narrow=0.15, top_pow=0.85,
 
 # هيكل v2: أنف منخفض، أكتاف خلفية أعرض (عضلات)، قاعدة عجلات أطول
 BODY_ST = [
-    ( 2.45,0.40,0.42,0.60),( 2.40,0.74,0.31,0.67),( 2.28,0.87,0.25,0.71),( 2.05,0.91,0.22,0.77),
-    ( 1.72,0.93,0.20,0.83),( 1.45,0.94,0.20,0.89),( 1.00,0.93,0.20,0.93),( 0.40,0.93,0.20,0.96),
-    (-0.20,0.94,0.20,0.97),(-0.80,0.96,0.20,0.975),(-1.45,1.00,0.20,0.97),(-1.85,0.99,0.21,0.96),
-    (-2.15,0.93,0.24,0.94),(-2.33,0.86,0.30,0.90),(-2.42,0.70,0.38,0.85),(-2.47,0.50,0.44,0.80),
+    ( 2.48,0.55,0.40,0.62),( 2.44,0.78,0.30,0.68),( 2.34,0.88,0.25,0.72),( 2.16,0.92,0.22,0.76),
+    ( 1.88,0.94,0.20,0.82),( 1.45,0.95,0.20,0.88),( 1.00,0.94,0.20,0.92),( 0.40,0.94,0.20,0.95),
+    (-0.20,0.95,0.20,0.96),(-0.80,0.97,0.20,0.96),(-1.45,1.01,0.20,0.95),(-1.85,1.00,0.21,0.94),
+    (-2.12,0.97,0.23,0.92),(-2.32,0.93,0.27,0.89),(-2.44,0.84,0.33,0.85),(-2.49,0.62,0.40,0.80),
 ]
-body = loft_obj("Body", BODY_ST, PAINT, radial=36, profile="body")
+body = loft_obj("Body", BODY_ST, PAINT, radial=36, subdiv=1, profile="body")
 
 # فتحات أقواس عجلات حقيقية (Boolean) — معيار أساسي في نماذج الألعاب
 for _wx in (1.45,-1.45):
@@ -150,10 +150,10 @@ for _wx in (1.45,-1.45):
 
 # مقصورة زجاجية أنحف وأكثر انسيابية
 CABIN_ST = [
-    ( 1.02,0.36,0.88,0.94),( 0.86,0.58,0.88,1.10),( 0.47,0.67,0.88,1.26),( 0.02,0.70,0.88,1.33),
-    (-0.52,0.71,0.88,1.34),(-1.00,0.69,0.88,1.31),(-1.38,0.62,0.88,1.19),(-1.68,0.50,0.88,1.03),(-1.82,0.34,0.88,0.94),
+    ( 1.06,0.30,0.90,0.93),( 0.92,0.52,0.89,1.08),( 0.58,0.62,0.89,1.24),( 0.12,0.66,0.89,1.315),
+    (-0.38,0.67,0.89,1.325),(-0.82,0.65,0.89,1.29),(-1.18,0.59,0.89,1.18),(-1.50,0.46,0.89,1.02),(-1.66,0.30,0.89,0.94),
 ]
-cabin = loft_obj("Cabin", CABIN_ST, GLASSM, radial=22, top_narrow=0.52, top_pow=0.55, narrow_pow=1.15)
+cabin = loft_obj("Cabin", CABIN_ST, GLASSM, radial=24, subdiv=1, top_narrow=0.46, top_pow=0.48, narrow_pow=1.05)
 
 # سقف كاربون (شريط سطحي علوي فوق المقصورة)
 def band_obj(name, stations, material):
@@ -177,6 +177,7 @@ def band_obj(name, stations, material):
     set_mat(ob,material); smooth(ob); return ob
 roof = band_obj("RoofCarbon", CABIN_ST, CARBON)
 
+
 # ---------- بدائيات ----------
 def box(name, loc, dims, material, bevel=0.03, rot=(0,0,0)):
     bpy.ops.mesh.primitive_cube_add(location=loc, rotation=rot)
@@ -198,28 +199,30 @@ def torus(name, loc, major, minor, material, rot=(math.pi/2,0,0), maj=48, mino=1
     set_mat(ob, material); smooth(ob); return ob
 
 # أرضية + زعنفة قرش
-box("Underbody", (0,0,0.16), (4.5,1.66,0.12), CARBON, 0.05)
-box("SharkFin", (-1.02,0,1.33), (0.20,0.03,0.07), BGLOSS, 0.014, rot=(0,0.22,0))
+# لا لوح قاع ظاهر — الديفيوزر والسبليتر يغطيان الطرفين
+box("SharkFin", (-0.94,0,1.315), (0.18,0.025,0.06), BGLOSS, 0.012, rot=(0,0.18,0))
+
+# (لا أعمدة منفصلة: الزجاج قطعة واحدة نظيفة)
 
 # ---------- الواجهة: شبك Kidney عمودي ضخم (بصمة G82) ----------
 for sz in (-1,1):
-    box("KidneyFrame", (2.435,sz*0.27,0.50), (0.11,0.55,0.69), CHROME, 0.045)
-    box("Kidney", (2.44,sz*0.27,0.50), (0.12,0.50,0.64), BGLOSS, 0.055)
-    box("KidneyMesh", (2.495,sz*0.27,0.50), (0.03,0.44,0.58), HONEYM, 0.01)
+    box("KidneyFrame", (2.455,sz*0.225,0.45), (0.10,0.43,0.52), CHROME, 0.04)
+    box("Kidney", (2.46,sz*0.225,0.45), (0.11,0.39,0.49), BGLOSS, 0.045)
+    box("KidneyMesh", (2.49,sz*0.225,0.45), (0.03,0.34,0.43), HONEYM, 0.01)
     for i in range(7):
-        box("GrilleSlat", (2.505,sz*0.27,0.235+i*0.088), (0.035,0.44,0.026), CHROME, 0.008)
-    box("Intake", (2.42,sz*0.66,0.30), (0.10,0.36,0.22), HONEYM, 0.04)
+        box("GrilleSlat", (2.50,sz*0.225,0.245+i*0.072), (0.03,0.34,0.024), CHROME, 0.007)
+    box("Intake", (2.42,sz*0.69,0.29), (0.09,0.29,0.19), HONEYM, 0.035)
     # أنوار أنحف بعدستين
-    box("Headlight", (2.36,sz*0.64,0.72), (0.14,0.46,0.115), BGLOSS, 0.05, rot=(0,0,sz*-0.18))
-    box("DRL", (2.425,sz*0.64,0.745), (0.03,0.38,0.028), LEDM, 0.01, rot=(0,0,sz*-0.18))
-    box("DRL2", (2.425,sz*0.655,0.695), (0.03,0.30,0.024), LEDM, 0.009, rot=(0,0,sz*-0.18))
-    cyl("Lens", (2.43,sz*0.55,0.715), 0.032, 0.025, LEDM, rot=(0,math.pi/2,0))
-    cyl("Lens", (2.43,sz*0.73,0.715), 0.032, 0.025, LEDM, rot=(0,math.pi/2,0))
-    box("LaserAccent", (2.43,sz*0.70,0.758), (0.025,0.11,0.018), BLUEM, 0.005)
-    cyl("ProjRing", (2.415,sz*0.55,0.715), 0.040, 0.05, BGLOSS, rot=(0,math.pi/2,0))
-    cyl("ProjRing", (2.415,sz*0.73,0.715), 0.040, 0.05, BGLOSS, rot=(0,math.pi/2,0))
-    box("IntakeFin", (2.46,sz*0.66,0.30), (0.07,0.018,0.17), CARBON, 0.005)
-box("GrilleTop", (2.465,0,0.83), (0.09,1.07,0.05), BGLOSS, 0.02)
+    box("Headlight", (2.35,sz*0.58,0.66), (0.12,0.29,0.09), BGLOSS, 0.04, rot=(0,0,sz*-0.10))
+    box("DRL", (2.42,sz*0.58,0.682), (0.025,0.23,0.022), LEDM, 0.009, rot=(0,0,sz*-0.10))
+    box("DRL2", (2.42,sz*0.585,0.642), (0.025,0.19,0.019), LEDM, 0.008, rot=(0,0,sz*-0.10))
+    cyl("Lens", (2.42,sz*0.51,0.665), 0.026, 0.022, LEDM, rot=(0,math.pi/2,0))
+    cyl("Lens", (2.42,sz*0.65,0.665), 0.026, 0.022, LEDM, rot=(0,math.pi/2,0))
+    box("LaserAccent", (2.42,sz*0.64,0.70), (0.022,0.08,0.015), BLUEM, 0.005)
+    cyl("ProjRing", (2.405,sz*0.51,0.665), 0.033, 0.045, BGLOSS, rot=(0,math.pi/2,0))
+    cyl("ProjRing", (2.405,sz*0.65,0.665), 0.033, 0.045, BGLOSS, rot=(0,math.pi/2,0))
+    box("IntakeFin", (2.455,sz*0.69,0.29), (0.06,0.016,0.15), CARBON, 0.005)
+box("GrilleTop", (2.46,0,0.715), (0.08,0.94,0.04), BGLOSS, 0.018)
 box("IntakeC", (2.38,0,0.27), (0.09,0.34,0.17), HONEYM, 0.04)
 box("Splitter", (2.44,0,0.135), (0.14,1.66,0.07), CARBON, 0.03)
 box("LowerIntake", (2.42,0,0.185), (0.10,1.28,0.10), HONEYM, 0.03)
@@ -227,32 +230,32 @@ for _sy in (-0.32,0.0,0.32):
     box("IntakeStrut", (2.45,_sy,0.185), (0.08,0.035,0.10), CARBON, 0.008)
 for _wz in (-1,1):
     box("SplitterWing", (2.36,_wz*0.80,0.155), (0.24,0.17,0.028), CARBON, 0.01, rot=(0,0,_wz*-0.18))
-box("PlateF", (2.515,0,0.50), (0.025,0.70,0.15), PLATEM, 0.008)
+box("PlateF", (2.515,0,0.43), (0.022,0.62,0.13), PLATEM, 0.008)
 # شعار دائري أمامي
-cyl("RoundelF", (2.47,0,0.845), 0.055, 0.02, CHROME, rot=(0,math.pi/2,0))
-cyl("RoundelFBlue", (2.485,0,0.845), 0.036, 0.022, BLUEM, rot=(0,math.pi/2,0))
-cyl("RoundelW", (2.487,0,0.845), 0.020, 0.023, PLATEM, rot=(0,math.pi/2,0))
+cyl("RoundelF", (2.45,0,0.705), 0.047, 0.018, CHROME, rot=(0,math.pi/2,0))
+cyl("RoundelFBlue", (2.465,0,0.705), 0.031, 0.02, BLUEM, rot=(0,math.pi/2,0))
+cyl("RoundelW", (2.467,0,0.705), 0.017, 0.021, PLATEM, rot=(0,math.pi/2,0))
 
 # ---------- الخلفية ----------
-box("RearBumper", (-2.45,0,0.40), (0.14,1.74,0.22), PAINT, 0.05)
-box("Spoiler", (-2.38,0,0.935), (0.30,1.34,0.04), CARBON, 0.018)
-box("Diffuser", (-2.46,0,0.24), (0.16,1.62,0.26), CARBON, 0.05)
+box("RearBumper", (-2.46,0,0.42), (0.12,1.62,0.24), PAINT, 0.045)
+box("Spoiler", (-2.43,0,0.875), (0.22,1.28,0.035), CARBON, 0.014, rot=(0,-0.10,0))
+box("Diffuser", (-2.47,0,0.25), (0.14,1.50,0.24), CARBON, 0.045)
 for i, fy in enumerate((-0.54,-0.18,0.18,0.54)):
-    box("DiffuserFin", (-2.48,fy,0.22), (0.18,0.018,0.14), CARBON, 0.006)
+    box("DiffuserFin", (-2.50,fy,0.22), (0.16,0.016,0.13), CARBON, 0.006)
 for sz in (-1,1):
-    box("TailLight", (-2.495,sz*0.56,0.78), (0.05,0.64,0.075), TAILM, 0.02)
-    for _ty in (0.42,0.56,0.70):
+    box("TailLight", (-2.50,sz*0.42,0.76), (0.045,0.48,0.07), TAILM, 0.018)
+    for _ty in (0.30,0.44,0.58):
         box("TailSeg", (-2.525,sz*_ty,0.78), (0.02,0.014,0.07), BGLOSS, 0.004)
-    box("TailLeg", (-2.50,sz*0.86,0.715), (0.045,0.05,0.15), TAILM, 0.015)
-    box("TailStrip", (-2.50,sz*0.30,0.795), (0.04,0.14,0.03), TAILM, 0.008)
-    box("Reflector", (-2.52,sz*0.80,0.42), (0.025,0.02,0.11), TAILM, 0.008)
-for zz in (-0.62,-0.42,0.42,0.62):
+    box("TailLeg", (-2.50,sz*0.64,0.705), (0.04,0.07,0.13), TAILM, 0.014)
+    box("TailStrip", (-2.50,sz*0.18,0.775), (0.035,0.12,0.028), TAILM, 0.008)
+    box("Reflector", (-2.52,sz*0.68,0.40), (0.022,0.018,0.10), TAILM, 0.008)
+for zz in (-0.56,-0.38,0.38,0.56):
     cyl("Exhaust", (-2.56,zz,0.28), 0.055, 0.20, BGLOSS, rot=(0,math.pi/2,0))
     cyl("ExhaustTip", (-2.665,zz,0.28), 0.058, 0.03, CHROME, rot=(0,math.pi/2,0))
     cyl("ExhaustHole", (-2.685,zz,0.28), 0.040, 0.02, MATT, rot=(0,math.pi/2,0))
-box("PlateR", (-2.53,0,0.55), (0.02,0.70,0.15), PLATEM, 0.008)
-cyl("RoundelR", (-2.50,0,0.86), 0.05, 0.02, CHROME, rot=(0,math.pi/2,0))
-box("BadgeM4", (-2.51,0.62,0.70), (0.02,0.16,0.045), CHROME, 0.006)
+box("PlateR", (-2.535,0,0.53), (0.02,0.62,0.13), PLATEM, 0.008)
+cyl("RoundelR", (-2.50,0,0.83), 0.045, 0.018, CHROME, rot=(0,math.pi/2,0))
+box("BadgeM4", (-2.51,0.50,0.68), (0.018,0.14,0.04), CHROME, 0.006)
 
 # ---------- جوانب: مرايا، عتبات، خياشيم M، أطر نوافذ، أقواس عجلات ----------
 for sz in (-1,1):
@@ -262,14 +265,14 @@ for sz in (-1,1):
         cyl("FuelCap", (-1.88,0.93,0.72), 0.055, 0.014, MATT, rot=(math.pi/2,0,0), verts=24)
     box("Mirror", (0.87,sz*0.95,1.06), (0.21,0.14,0.115), CARBON, 0.05)
     box("MirrorLED", (0.90,sz*1.005,1.03), (0.15,0.02,0.022), LEDM, 0.006)
-    box("SideSkirt", (-0.02,sz*0.80,0.21), (1.9,0.07,0.05), CARBON, 0.02)
-    gill = box("Gill", (1.06,sz*0.92,0.66), (0.07,0.045,0.28), BGLOSS, 0.018); gill.rotation_euler = (0,-0.16,0)
-    box("GillChrome", (1.08,sz*0.935,0.66), (0.03,0.02,0.20), CHROME, 0.006)
-    box("WindowTrim", (-0.30,sz*0.66,1.00), (2.05,0.022,0.032), CHROME, 0.008, rot=(0,0.012,0))
+    box("SideSkirt", (-0.02,sz*0.86,0.20), (1.78,0.10,0.06), CARBON, 0.018)
+    gill = box("Gill", (1.06,sz*0.925,0.68), (0.05,0.03,0.20), BGLOSS, 0.014); gill.rotation_euler = (0,-0.16,0)
+    box("GillChrome", (1.08,sz*0.94,0.68), (0.025,0.018,0.13), CHROME, 0.006)
+    box("WindowTrim", (-0.28,sz*0.655,0.985), (1.88,0.018,0.026), CHROME, 0.007, rot=(0,0.012,0))
     # قوس عجلة أسود على حافة الفتحة الحقيقية
     for wx in (1.45,-1.45):
-        _ay = 0.90 if wx > 0 else 0.93
-        arch = torus("ArchTrim", (wx,sz*_ay,0.365), 0.42, 0.024, MATT, maj=40, mino=10)
+        _ay = 0.94 if wx > 0 else 1.00
+        arch = torus("ArchTrim", (wx,sz*_ay,0.365), 0.43, 0.028, MATT, maj=44, mino=10)
         bpy.context.view_layer.objects.active = arch
         import bmesh as _abm
         _ab = _abm.new(); _ab.from_mesh(arch.data)
@@ -311,10 +314,10 @@ def top_patch(name, stations, material, xmin, xmax, lift=0.004, yscale=1.004, th
     for loop in me.loops: uvl.data[loop.index].uv=(verts[loop.vertex_index][0]+2.5, verts[loop.vertex_index][2])
     ob=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(ob)
     set_mat(ob,material); smooth(ob); return ob
-top_patch("HoodGap", BODY_ST, MATT, 0.97, 2.03, lift=0.002, yscale=1.012, th0=0.88, th1=2.26)
-top_patch("Hood", BODY_ST, PAINT, 0.98, 2.02, lift=0.005)
-top_patch("TrunkGap", BODY_ST, MATT, -2.32, -1.53, lift=0.002, yscale=1.012, th0=0.88, th1=2.26)
-top_patch("TrunkLid", BODY_ST, PAINT, -2.31, -1.54, lift=0.005)
+top_patch("HoodGap", BODY_ST, MATT, 0.97, 2.03, lift=0.002, yscale=1.006, th0=1.18, th1=1.96)
+top_patch("Hood", BODY_ST, PAINT, 0.98, 2.02, lift=0.005, th0=1.22, th1=1.92)
+top_patch("TrunkGap", BODY_ST, MATT, -2.32, -1.53, lift=0.002, yscale=1.006, th0=1.18, th1=1.96)
+top_patch("TrunkLid", BODY_ST, PAINT, -2.31, -1.54, lift=0.005, th0=1.22, th1=1.92)
 
 # ---------- أبواب منحنية (أصلها عند المفصلة الأمامية) ----------
 def door_obj(name, sz, material=None, xscale=1.0, yscale=1.0, thmul=1.0, z_off=0.0):
@@ -338,13 +341,11 @@ def door_obj(name, sz, material=None, xscale=1.0, yscale=1.0, thmul=1.0, z_off=0
     ob=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(ob)
     ob.location=hinge; set_mat(ob, material or PAINT); smooth(ob)
     return ob
-gapR = door_obj("DoorGap_R", 1, MATT, xscale=1.05, yscale=0.998, thmul=1.07, z_off=-0.001)
-gapL = door_obj("DoorGap_L", -1, MATT, xscale=1.05, yscale=0.998, thmul=1.07, z_off=-0.001)
 doorR = door_obj("Door_R", 1); doorL = door_obj("Door_L", -1)
 bpy.context.view_layer.update()  # تحديث المصفوفات قبل الربط الأبوي
-innerR = door_obj("DoorInner_R", 1, LEATHM, yscale=0.982, z_off=-0.002)
+innerR = door_obj("DoorInner_R", 1, LEATHM, yscale=0.982, z_off=0.0)
 innerR.parent = doorR; innerR.matrix_parent_inverse = doorR.matrix_world.inverted()
-innerL = door_obj("DoorInner_L", -1, LEATHM, yscale=0.982, z_off=-0.002)
+innerL = door_obj("DoorInner_L", -1, LEATHM, yscale=0.982, z_off=0.0)
 innerL.parent = doorL; innerL.matrix_parent_inverse = doorL.matrix_world.inverted()
 # أيدي أبواب مدمجة تتحرك مع الباب (أبناء للأبواب)
 bpy.context.view_layer.update()

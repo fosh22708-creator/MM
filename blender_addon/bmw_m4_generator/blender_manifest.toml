@@ -1,0 +1,10 @@
+schema_version = "1.0.0"
+id = "bmw_m4_generator"
+type = "add-on"
+name = "BMW M4 Generator"
+tagline = "Build a BMW M4 G82 from sidebar buttons"
+maintainer = "MM Project"
+version = "1.0.0"
+license = ["SPDX:GPL-3.0-or-later"]
+blender_version_min = "4.2.0"
+permissions = { files = "Export GLB and render images to user-chosen paths" }

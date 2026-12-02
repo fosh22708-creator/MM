@@ -65,13 +65,31 @@ def build_bmw():
             sampled.append(tuple(cr(stations[max(0,idx-1)][k], stations[idx][k], stations[idx+1][k], stations[min(len(stations)-1,idx+2)][k], t) for k in range(4)))
         return sampled
 
+    # مقطع الجسم الاحترافي: كتف محدد وجوانب شبه عمودية (كما في السيارات الحقيقية)
+    def body_profile(s, th):
+        x,w,y0,y1 = s
+        mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
+        co=math.cos(th); si=math.sin(th)
+        yy = w*math.copysign(abs(co)**0.55, co)
+        if si>=0:
+            zz = mid + topH*(si**0.80)
+            yy *= 1-0.06*(si**2)
+            yy *= 1-0.10*math.exp(-((si-0.78)/0.13)**2)  # خط الكتف
+        else:
+            zz = mid + botH*si
+            yy *= 1-0.12*(si**2)  # دسّ القاع للداخل
+        return yy, zz
+
     # ---------- جسم Loft بمقاطع عرضية ----------
-    def ring_points(s, radial, top_narrow, top_pow, narrow_pow, side_pow=0.70):
+    def ring_points(s, radial, top_narrow, top_pow, narrow_pow, side_pow=0.70, profile="std"):
         x, w, y0, y1 = s
         mid = (y0+y1)/2; topH = y1-mid; botH = mid-y0
         pts = []
         for j in range(radial):
-            th = j/radial*2*math.pi; co = math.cos(th); si = math.sin(th)
+            th = j/radial*2*math.pi
+            if profile == "body":
+                yy, zz = body_profile(s, th); pts.append((x, yy, zz)); continue
+            co = math.cos(th); si = math.sin(th)
             yy = w*math.copysign(abs(co)**side_pow, co)
             if si >= 0:
                 zz = mid + topH*(si**top_pow); yy *= 1-top_narrow*(si**narrow_pow)
@@ -80,11 +98,11 @@ def build_bmw():
             pts.append((x, yy, zz))
         return pts
 
-    def loft_obj(name, stations, material, radial=24, top_narrow=0.15, top_pow=0.85, narrow_pow=2, subdiv=2, side_pow=0.70):
+    def loft_obj(name, stations, material, radial=24, top_narrow=0.15, top_pow=0.85, narrow_pow=2, subdiv=2, side_pow=0.70, profile="std"):
         sampled = cr_sample(stations, 48)
         verts = []; faces = []
         for s in sampled:
-            verts.extend(ring_points(s, radial, top_narrow, top_pow, narrow_pow, side_pow))
+            verts.extend(ring_points(s, radial, top_narrow, top_pow, narrow_pow, side_pow, profile))
         R = radial
         for i in range(len(sampled)-1):
             for j in range(R):
@@ -110,16 +128,16 @@ def build_bmw():
 
     # هيكل v2: أنف منخفض، أكتاف خلفية أعرض (عضلات)، قاعدة عجلات أطول
     BODY_ST = [
-        ( 2.45,0.42,0.40,0.58),( 2.40,0.80,0.28,0.68),( 2.28,0.90,0.22,0.74),( 2.00,0.94,0.20,0.81),
-        ( 1.60,0.96,0.19,0.875),( 1.00,0.94,0.19,0.915),( 0.30,0.94,0.19,0.94),(-0.40,0.96,0.19,0.95),
-        (-1.00,1.00,0.19,0.955),(-1.45,1.02,0.19,0.96),(-1.90,1.00,0.20,0.955),(-2.25,0.94,0.24,0.93),
-        (-2.42,0.80,0.32,0.88),(-2.47,0.55,0.42,0.80),
+        ( 2.45,0.40,0.42,0.60),( 2.40,0.74,0.31,0.67),( 2.28,0.87,0.25,0.73),( 2.05,0.91,0.22,0.79),
+        ( 1.72,0.93,0.20,0.85),( 1.45,0.94,0.20,0.89),( 1.00,0.93,0.20,0.93),( 0.40,0.93,0.20,0.96),
+        (-0.20,0.94,0.20,0.97),(-0.80,0.95,0.20,0.975),(-1.45,0.97,0.20,0.97),(-1.85,0.96,0.21,0.96),
+        (-2.15,0.93,0.24,0.94),(-2.33,0.86,0.30,0.90),(-2.42,0.70,0.38,0.85),(-2.47,0.50,0.44,0.80),
     ]
-    body = loft_obj("Body", BODY_ST, PAINT, radial=24, top_narrow=0.10, side_pow=1.18)
+    body = loft_obj("Body", BODY_ST, PAINT, radial=28, profile="body")
 
     # فتحات أقواس عجلات حقيقية (Boolean) — معيار أساسي في نماذج الألعاب
     for _wx in (1.45,-1.45):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.448, depth=2.4, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.415, depth=2.4, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
         _cut = bpy.context.active_object; _cut.name = "ArchCut"
         _mod = body.modifiers.new("Arch", 'BOOLEAN'); _mod.operation = 'DIFFERENCE'; _mod.solver = 'EXACT'; _mod.object = _cut
         bpy.context.view_layer.objects.active = body
@@ -128,8 +146,8 @@ def build_bmw():
 
     # مقصورة زجاجية أنحف وأكثر انسيابية
     CABIN_ST = [
-        ( 1.05,0.38,0.85,0.93),( 0.85,0.62,0.85,1.10),( 0.50,0.70,0.85,1.25),( 0.05,0.735,0.85,1.295),
-        (-0.55,0.74,0.85,1.30),(-1.05,0.70,0.85,1.28),(-1.45,0.62,0.85,1.16),(-1.75,0.45,0.85,0.98),(-1.88,0.30,0.85,0.90),
+        ( 1.02,0.36,0.88,0.94),( 0.86,0.58,0.88,1.10),( 0.52,0.67,0.88,1.26),( 0.08,0.70,0.88,1.345),
+        (-0.45,0.71,0.88,1.355),(-0.95,0.69,0.88,1.31),(-1.38,0.62,0.88,1.19),(-1.68,0.50,0.88,1.03),(-1.82,0.34,0.88,0.94),
     ]
     cabin = loft_obj("Cabin", CABIN_ST, GLASSM, radial=22, top_narrow=0.52, top_pow=0.55, narrow_pow=1.15)
 
@@ -237,17 +255,17 @@ def build_bmw():
         box("MirrorStalk", (0.84,sz*0.80,1.0), (0.15,0.22,0.028), BGLOSS, 0.012)
         box("MirrorStalk2", (0.80,sz*0.87,0.965), (0.12,0.15,0.02), BGLOSS, 0.008)
         if sz == 1:
-            cyl("FuelCap", (-1.88,0.985,0.80), 0.055, 0.014, MATT, rot=(math.pi/2,0,0), verts=24)
+            cyl("FuelCap", (-1.88,0.93,0.72), 0.055, 0.014, MATT, rot=(math.pi/2,0,0), verts=24)
         box("Mirror", (0.87,sz*0.95,1.06), (0.21,0.14,0.115), CARBON, 0.05)
         box("MirrorLED", (0.90,sz*1.005,1.03), (0.15,0.02,0.022), LEDM, 0.006)
-        box("SideSkirt", (-0.02,sz*0.88,0.20), (1.9,0.08,0.05), CARBON, 0.02)
-        gill = box("Gill", (1.06,sz*0.965,0.66), (0.07,0.045,0.28), BGLOSS, 0.018); gill.rotation_euler = (0,-0.16,0)
-        box("GillChrome", (1.10,sz*0.975,0.66), (0.03,0.02,0.20), CHROME, 0.006)
-        box("WindowTrim", (-0.30,sz*0.748,0.985), (2.05,0.022,0.032), CHROME, 0.008, rot=(0,0.012,0))
+        box("SideSkirt", (-0.02,sz*0.80,0.21), (1.9,0.07,0.05), CARBON, 0.02)
+        gill = box("Gill", (1.06,sz*0.92,0.66), (0.07,0.045,0.28), BGLOSS, 0.018); gill.rotation_euler = (0,-0.16,0)
+        box("GillChrome", (1.08,sz*0.935,0.66), (0.03,0.02,0.20), CHROME, 0.006)
+        box("WindowTrim", (-0.30,sz*0.66,1.00), (2.05,0.022,0.032), CHROME, 0.008, rot=(0,0.012,0))
         # قوس عجلة أسود على حافة الفتحة الحقيقية
         for wx in (1.45,-1.45):
-            _ay = 0.955 if wx > 0 else 1.0
-            arch = torus("ArchTrim", (wx,sz*_ay,0.365), 0.452, 0.028 if wx < 0 else 0.02, MATT, maj=40, mino=10)
+            _ay = 0.90 if wx > 0 else 0.93
+            arch = torus("ArchTrim", (wx,sz*_ay,0.365), 0.42, 0.024, MATT, maj=40, mino=10)
             bpy.context.view_layer.objects.active = arch
             import bmesh as _abm
             _ab = _abm.new(); _ab.from_mesh(arch.data)
@@ -277,9 +295,8 @@ def build_bmw():
         for s in st:
             x,w,y0,y1=s; mid=(y0+y1)/2; topH=y1-mid
             for j in range(steps+1):
-                th=th0+(th1-th0)*j/steps; co=math.cos(th); si=math.sin(th)
-                yy=w*math.copysign(abs(co)**1.18,co); yy*=1-0.10*si*si
-                zz=mid+topH*(max(si,0)**0.85)
+                th=th0+(th1-th0)*j/steps
+                yy,zz = body_profile(s, th)
                 verts.append((x, yy*yscale, zz+lift))
         cols=steps+1
         for i in range(len(st)-1):
@@ -304,10 +321,8 @@ def build_bmw():
         for s in st:
             x,w,y0,y1=s; mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
             for j in range(steps+1):
-                th=(-1.04+2.08*j/steps)*thmul; co=math.cos(th); si=math.sin(th)
-                yy=w*math.copysign(abs(co)**1.18,co)
-                if si>=0: zz=mid+topH*(si**0.85); yy*=1-0.10*si*si
-                else: zz=mid+botH*si
+                th=(-1.04+2.08*j/steps)*thmul
+                yy,zz = body_profile(s, th)
                 verts.append(((x-hinge[0])*xscale, sz*(yy*yscale)-hinge[1], zz+z_off))
         cols=steps+1
         for i in range(len(st)-1):
@@ -330,7 +345,7 @@ def build_bmw():
     # أيدي أبواب مدمجة تتحرك مع الباب (أبناء للأبواب)
     bpy.context.view_layer.update()
     for sz, door in ((1,doorR),(-1,doorL)):
-        h = box("DoorHandle", (-0.42,sz*0.95,0.80), (0.17,0.03,0.028), PAINT, 0.012)
+        h = box("DoorHandle", (-0.42,sz*0.85,0.80), (0.17,0.03,0.028), PAINT, 0.012)
         h.parent = door
         h.matrix_parent_inverse = door.matrix_world.inverted()
 

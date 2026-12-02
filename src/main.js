@@ -91,6 +91,7 @@ const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.22,0
 composer.addPass(bloom);composer.addPass(new OutputPass());
 
 // ---------- STATE & UI ----------
+const _q=new THREE.Quaternion(), _UP=new THREE.Vector3(0,1,0), _FWD=new THREE.Vector3(0,0,1);
 let doorsOpen=false,lightsOn=true,engineOn=false,doorAngle={v:0},spin=true;
 const toast=(t)=>{const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200);};
 function setLights(on){
@@ -185,11 +186,11 @@ function animate(){
   // doors smooth
   const target=doorsOpen?1:0;doorAngle.v+=(target-doorAngle.v)*Math.min(1,dt*4);
   car.userData.doors.forEach(p=>{
-    const side=p.userData.side;
-    p.rotation.y=side>0 ? -doorAngle.v*1.05 : doorAngle.v*1.05;
+    _q.setFromAxisAngle(_UP, p.userData.side*doorAngle.v*1.05);
+    p.quaternion.copy(_q).multiply(p.userData.q0);
   });
   // wheels: idle creep when engine on, spin visual
-  if(engineOn){car.userData.wheels.forEach(w=>w.rotation.z-=dt*2.2);car.position.x=Math.sin(t*28)*0.003;}
+  if(engineOn){car.userData.wheels.forEach(w=>{w.userData.spinA-=dt*2.2;_q.setFromAxisAngle(_FWD,w.userData.spinA);w.quaternion.copy(_q).multiply(w.userData.q0);});car.position.x=Math.sin(t*28)*0.003;}
   else car.position.x*=0.9;
   car.position.y=bodyPartsY+Math.sin(t*1.4)*0.006;
   ring.rotation.z=t*0.08;particles.rotation.y=t*0.02;

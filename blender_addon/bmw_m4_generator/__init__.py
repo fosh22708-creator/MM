@@ -36,7 +36,7 @@ def _doors():
 
 def _set_doors(angle_rad):
     for o in _doors():
-        side = 1.0 if o.name.startswith("Door_R") else -1.0
+        side = -1.0 if o.name.startswith("Door_R") else 1.0
         o.rotation_euler = (0, 0, side * angle_rad)
 
 def _on_color(self, context):

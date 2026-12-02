@@ -35,8 +35,9 @@ export async function createBMW(){
   });
 
   const doors = ['Door_R','Door_L'].map(n => byName[n]).filter(Boolean);
-  doors.forEach((d,i) => d.userData.side = i === 0 ? -1 : 1); // R في بلندر Y+ ← ‏Three Z-
+  doors.forEach((d,i) => { d.userData.side = i === 0 ? -1 : 1; d.userData.q0 = d.quaternion.clone(); }); // R في بلندر Y+ ← ‏Three Z-
   const wheels = ['Wheel_FR','Wheel_FL','Wheel_RR','Wheel_RL'].map(n => byName[n]).filter(Boolean);
+  wheels.forEach(w => { w.userData.q0 = w.quaternion.clone(); w.userData.spinA = 0; });
 
   // كشافات ضوئية حقيقية أمام الأنوار
   const headlights = [];
@@ -59,7 +60,7 @@ export async function createBMW(){
   g.fillStyle='#0f172a'; g.font='900 56px Arial'; g.fillText('M•MM 4058',288,84);
   const plateTex = new THREE.CanvasTexture(plateC); plateTex.colorSpace = THREE.SRGBColorSpace;
   const plateMat = new THREE.MeshBasicMaterial({ map: plateTex });
-  const pf = new THREE.Mesh(new THREE.BoxGeometry(0.02,0.15,0.70), plateMat); pf.position.set(2.565,0.52,0); car.add(pf);
+  const pf = new THREE.Mesh(new THREE.BoxGeometry(0.02,0.15,0.70), plateMat); pf.position.set(2.53,0.50,0); car.add(pf);
   const pr = pf.clone(); pr.position.set(-2.545,0.55,0); pr.rotation.y = Math.PI; car.add(pr);
 
   car.userData = { doors, wheels, headlights, exhausts: [] };

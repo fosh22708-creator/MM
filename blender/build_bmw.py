@@ -44,6 +44,13 @@ PLATEM  = mat("Plate",      (0.92,0.94,0.96), roughness=0.4)
 BLUEM   = mat("RoundelBlue",(0.02,0.20,0.72), metallic=0.3, roughness=0.25, coat=1.0)
 SCREENM = mat("Screen",     (0.01,0.03,0.08), emission=(0.1,0.3,0.8), estr=0.7, roughness=0.3)
 
+# رقائق لونية مجهرية داخل الطلاء تنكسر عليها الإضاءة
+_nt = PAINT.node_tree
+_nz = _nt.nodes.new('ShaderNodeTexNoise'); _nz.inputs['Scale'].default_value = 900; _nz.inputs['Detail'].default_value = 2
+_bp = _nt.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.015; _bp.inputs['Distance'].default_value = 0.01
+_nt.links.new(_nz.outputs['Fac'], _bp.inputs['Height'])
+_nt.links.new(_bp.outputs['Normal'], _nt.nodes['Principled BSDF'].inputs['Normal'])
+
 def set_mat(obj, material):
     obj.data.materials.append(material)
 
@@ -159,6 +166,12 @@ for _wx in (1.45,-1.45):
     bpy.ops.object.modifier_apply(modifier=_mod.name)
     bpy.data.objects.remove(_cut, do_unlink=True)
 
+# بطون أقواس داخلية داكنة — القوس تجويف حقيقي لا نفق ترى من خلاله
+for _wx in (1.45,-1.45):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=36, radius=0.428, depth=1.74, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
+    _well = bpy.context.active_object; _well.name = "WheelWell"
+    set_mat(_well, MATT); smooth(_well)
+
 # مقصورة زجاجية أنحف وأكثر انسيابية
 CABIN_ST = [
     ( 1.06,0.30,0.92,0.95),( 0.90,0.50,0.90,1.07),( 0.64,0.585,0.90,1.21),( 0.36,0.625,0.90,1.315),
@@ -188,6 +201,32 @@ def band_obj(name, stations, material):
     ob=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(ob)
     set_mat(ob,material); smooth(ob); return ob
 roof = band_obj("RoofCarbon", CABIN_ST, CARBON)
+
+# إطار زجاج سفلي منحني يتبع سطح المقصورة (كما في الألواح المدفوعة)
+def cabin_trim(name, sz):
+    sampled = cr_sample(CABIN_ST, 60)
+    st = [s for s in sampled if -1.60 <= s[0] <= 0.85]
+    tha, thb = (-0.50, -0.37) if sz > 0 else (math.pi+0.37, math.pi+0.50)
+    verts = []; faces = []
+    for s in st:
+        x, w, y0, y1 = s; mid = (y0+y1)/2; topH = y1-mid; botH = mid-y0
+        for th in (tha, thb):
+            co = math.cos(th); si = math.sin(th)
+            yy = w*math.copysign(abs(co)**0.70, co)
+            if si >= 0:
+                yy *= 1-0.46*(si**1.05); zz = mid+topH*(si**0.48)
+            else:
+                zz = mid+botH*si
+            verts.append((x, yy*1.012, zz))
+    for i in range(len(st)-1):
+        a = i*2; b = a+1; c = a+2; d = a+3
+        faces.append((a, d, b)); faces.append((a, c, d))
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+    uvl = me.uv_layers.new(name="UVMap")
+    for loop in me.loops: uvl.data[loop.index].uv = (verts[loop.vertex_index][0]+2.5, verts[loop.vertex_index][2])
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    set_mat(ob, CHROME); smooth(ob); return ob
+cabin_trim("GlassTrim_R", 1); cabin_trim("GlassTrim_L", -1)
 
 
 # ---------- بدائيات ----------
@@ -282,7 +321,6 @@ for sz in (-1,1):
     box("SideSkirt", (-0.02,sz*0.88,0.185), (1.85,0.12,0.075), CARBON, 0.018)
     gill = box("Gill", (1.04,sz*0.935,0.70), (0.06,0.035,0.16), BGLOSS, 0.014); gill.rotation_euler = (0,-0.16,0)
     box("GillChrome", (1.06,sz*0.95,0.70), (0.03,0.02,0.11), CHROME, 0.006)
-    box("WindowTrim", (-0.30,sz*0.635,0.975), (1.90,0.018,0.026), CHROME, 0.007, rot=(0,0.012,0))
     # قوس عجلة أسود على حافة الفتحة الحقيقية
     for wx in (1.45,-1.45):
         _ay = 0.97 if wx > 0 else 1.00
@@ -354,6 +392,51 @@ def side_blade(name, sz):
     ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
     set_mat(ob, PAINTD); smooth(ob); return ob
 side_blade("SideBlade_R", 1); side_blade("SideBlade_L", -1)
+
+# فواصل ألواح حقيقية حول الباب (أمامي/خلفي/سفلي) — توقيع النماذج المدفوعة
+def _ribbon(name, pts_pairs, material):
+    verts = []; faces = []
+    for a, b in pts_pairs:
+        verts.append(a); verts.append(b)
+    for i in range(len(pts_pairs)-1):
+        a = i*2; b = a+1; c = a+2; d = a+3
+        faces.append((a, d, b)); faces.append((a, c, d))
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+    uvl = me.uv_layers.new(name="UVMap")
+    for loop in me.loops: uvl.data[loop.index].uv = (verts[loop.vertex_index][0]+2.5, verts[loop.vertex_index][2])
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    set_mat(ob, material); smooth(ob); return ob
+
+def door_vline(name, sz, x0):
+    sampled = cr_sample(BODY_ST, 90)
+    s = min(sampled, key=lambda q: abs(q[0]-x0))
+    if sz > 0:
+        ths = [-1.02 + 2.04*i/24 for i in range(25)]
+    else:
+        ths = [math.pi-1.02 + 2.04*i/24 for i in range(25)]
+    pairs = []
+    for th in ths:
+        yy, zz = body_profile(s, th)
+        pairs.append(((s[0]-0.006, yy*1.004, zz), (s[0]+0.006, yy*1.004, zz)))
+    return _ribbon(name, pairs, MATT)
+
+def door_hline(name, sz):
+    sampled = cr_sample(BODY_ST, 70)
+    st = [s for s in sampled if -0.80 <= s[0] <= 0.66]
+    thc = -0.98 if sz > 0 else math.pi+0.98
+    pairs = []
+    for s in st:
+        row = []
+        for th in (thc-0.045, thc+0.045):
+            yy, zz = body_profile(s, th)
+            row.append((s[0], yy*1.004, zz))
+        pairs.append(tuple(row))
+    return _ribbon(name, pairs, MATT)
+
+for _sz in (1, -1):
+    door_vline("DoorLineF", _sz, 0.66)
+    door_vline("DoorLineR", _sz, -0.80)
+    door_hline("DoorLineB", _sz)
 
 # ---------- أبواب منحنية (أصلها عند المفصلة الأمامية) ----------
 def door_obj(name, sz, material=None, xscale=1.0, yscale=1.0, thmul=1.0, z_off=0.0):

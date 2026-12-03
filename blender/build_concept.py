@@ -255,35 +255,38 @@ for _sz in (1,-1):
     s, yy, zz = surf_pt(-0.55, -0.42 if _sz>0 else math.pi+0.42)
     box("DoorHandle", (-0.55, _sz*(abs(yy)+0.004), 0.86), (0.17,0.016,0.028), BGLOSS, 0.008)
     # مرآة انسيابية على ذراع + سطح عاكس
-    box("MirrorArm", (0.62, _sz*0.87, 1.00), (0.04,0.09,0.02), BGLOSS, 0.008)
+    box("MirrorArm", (0.62, _sz*0.90, 1.00), (0.075,0.12,0.02), BGLOSS, 0.008)
     box("Mirror", (0.58, _sz*0.965, 1.04), (0.17,0.08,0.075), BGLOSS, 0.032)
     box("MirrorGlass", (0.58, _sz*1.008, 1.04), (0.145,0.010,0.058), CHROME, 0.005)
     # عتبة سفلية داكنة (Light-catcher مقلوب: ظل يخفف الكتلة)
     box("SideSkirt", (-0.05, _sz*0.80, 0.155), (2.05,0.10,0.075), CARBON, 0.025)
 
 # ---------- هوية ضوئية: شفرة أمامية كاملة العرض + شريط خلفي ----------
-box("FrontHousing", (2.315,0,0.665), (0.07,0.72,0.085), BGLOSS, 0.03, rot=(0,-0.10,0))
-box("FrontLightBlade", (2.345,0,0.675), (0.035,0.66,0.030), LEDM, 0.012, rot=(0,-0.10,0))
-for _sz in (1,-1):
-    box("FrontBladeSide", (2.27,_sz*0.52,0.655), (0.030,0.40,0.026), LEDM, 0.011, rot=(0,-0.08,_sz*-0.42))
-    box("FrontHousingSide", (2.25,_sz*0.53,0.648), (0.05,0.44,0.07), BGLOSS, 0.025, rot=(0,-0.08,_sz*-0.42))
-box("FrontIntake", (2.30,0,0.34), (0.09,1.05,0.13), MATT, 0.035, rot=(0,-0.06,0))
-for _sz in (1,-1):
-    box("FrontCorner", (2.26,_sz*0.72,0.30), (0.14,0.30,0.10), BGLOSS, 0.03, rot=(0,-0.06,0))
+for _yy in (-0.56,-0.28,0.0,0.28,0.56):
+    _xx = 2.345 - 0.085*(_yy/0.56)**2
+    box("FrontHousing", (_xx-0.015,_yy,0.662), (0.06,0.30,0.080), BGLOSS, 0.025, rot=(0,-0.08,-_yy*0.50))
+    box("FrontLightBlade", (_xx+0.012,_yy,0.672), (0.03,0.285,0.028), LEDM, 0.011, rot=(0,-0.08,-_yy*0.50))
+# شريط سفلي أمامي مدمج بنفس عرض ولغة الديفيوزر الخلفي تماماً
+box("FrontValance", (2.26,0,0.295), (0.13,1.34,0.17), BGLOSS, 0.04, rot=(0,-0.05,0))
+box("FrontIntakeSlit", (2.315,0,0.315), (0.05,1.08,0.075), MATT, 0.02, rot=(0,-0.05,0))
+for _i in range(5):
+    box("FrontFin", (2.315,-0.44+_i*0.22,0.315), (0.045,0.014,0.07), BGLOSS, 0.004, rot=(0,-0.05,0))
 
 box("RearHousing", (-2.385,0,0.80), (0.06,1.42,0.075), BGLOSS, 0.028, rot=(0,0.05,0))
 box("RearLightBar", (-2.405,0,0.805), (0.03,1.36,0.028), TAILM, 0.011, rot=(0,0.05,0))
 # ذيل مقصوص: شفة Ducktail كاربونية
 box("Ducktail", (-2.33,0,0.885), (0.20,1.28,0.030), CARBON, 0.012, rot=(0,0.10,0))
 # ديفيوزر بزعانف
-box("Diffuser", (-2.30,0,0.235), (0.24,1.30,0.13), CARBON, 0.03, rot=(0,0.05,0))
+box("Diffuser", (-2.30,0,0.235), (0.24,1.34,0.13), CARBON, 0.03, rot=(0,0.05,0))
 for _i in range(5):
     box("DiffFin", (-2.33, -0.48+_i*0.24, 0.225), (0.20,0.016,0.11), BGLOSS, 0.005, rot=(0,0.05,0))
 # شعار مفهوم أصلي: قرص معدني أمام/خلف
 bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(2.402,0,0.47), rotation=(0,math.pi/2,0))
 _bf = bpy.context.active_object; _bf.name = "BadgeF"; set_mat(_bf, CHROME); smooth(_bf)
 cyl("BadgeFCore", (2.40,0,0.47), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
-cyl("BadgeR", (-2.425,0,0.68), 0.045, 0.02, CHROME, rot=(0,math.pi/2,0))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(-2.422,0,0.66), rotation=(0,math.pi/2,0))
+_br = bpy.context.active_object; _br.name = "BadgeR"; set_mat(_br, CHROME); smooth(_br)
+cyl("BadgeRCore", (-2.42,0,0.66), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
 
 # ---------- داخلية مرئية عبر الزجاج ----------
 box("InteriorTub", (-0.10,0,0.72), (2.0,1.02,0.22), LEATH, 0.07)
@@ -314,8 +317,8 @@ def top_line(name, x0, x1, tha, thb):
                 row.append((s[0], yy*1.004, zz))
             pairs.append(tuple(row))
         ribbon(name, pairs, MATT)
-top_line("HoodLine", 0.98, 2.08, 1.04, 1.12)
-top_line("TrunkLine", -2.28, -1.58, 1.04, 1.12)
+top_line("HoodLine", 0.98, 2.30, 1.04, 1.12)
+top_line("TrunkLine", -2.36, -1.58, 1.04, 1.12)
 
 # تشذيب كروم على قاعدة الزجاج يتبع المقصورة
 def glass_trim():
@@ -335,5 +338,20 @@ def glass_trim():
             pairs.append(tuple(row))
         ribbon("GlassTrim", pairs, BGLOSS)
 glass_trim()
+
+def end_seam(name, x_lo, x_hi, zt):
+    for sgn in (1,-1):
+        pairs = []
+        for s in [q for q in _sampledB if x_lo <= q[0] <= x_hi]:
+            rng = [(-1.2 + 2.4*i/60) if sgn>0 else (math.pi-1.2 + 2.4*i/60) for i in range(61)]
+            th = min(rng, key=lambda a: abs(profile(s, a)[1]-zt))
+            row = []
+            for thh in (th-0.035, th+0.035):
+                yy, zz = profile(s, thh)
+                row.append((s[0], yy*1.004, zz))
+            pairs.append(tuple(row))
+        ribbon(name, pairs, MATT)
+end_seam("FrontSeam", 2.02, 2.36, 0.52)
+end_seam("RearSeam", -2.36, -2.02, 0.54)
 
 print("AURORA GT BUILD OK:", len(bpy.data.objects), "objects")

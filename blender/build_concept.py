@@ -326,14 +326,14 @@ def glass_trim():
         for s in st:
             x,w,y0,y1 = s; mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
             row = []
-            for th in ((-0.95,-0.80) if sgn>0 else (math.pi+0.80, math.pi+0.95)):
+            for th in ((-0.90,-0.83) if sgn>0 else (math.pi+0.83, math.pi+0.90)):
                 co=math.cos(th); si=math.sin(th)
                 yy = w*math.copysign(abs(co)**0.70, co)
                 zz = mid+botH*si if si<0 else mid+topH*(si**0.50)
                 if si>=0: yy *= 1-0.44*(si**1.1)
                 row.append((x, yy*1.012, zz))
             pairs.append(tuple(row))
-        ribbon("GlassTrim", pairs, CHROME)
+        ribbon("GlassTrim", pairs, BGLOSS)
 glass_trim()
 
 print("AURORA GT BUILD OK:", len(bpy.data.objects), "objects")

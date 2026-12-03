@@ -79,33 +79,61 @@ def cr_sample(stations, N):
 def G(v, c, w):  # غاوسي
     return math.exp(-((v-c)/w)**2)
 
-# ---------- مقطع الجسم: نحت بتوتّر سطحي لا بيضة مكررة ----------
+def crN(stations, N):
+    def cr(p0,p1,p2,p3,t):
+        return 0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t)
+    out = []; K = len(stations[0])
+    for i in range(N):
+        f = i/(N-1)*(len(stations)-1); idx = min(len(stations)-2, int(f)); t = f-idx
+        out.append(tuple(cr(stations[max(0,idx-1)][k], stations[idx][k], stations[idx+1][k], stations[min(len(stations)-1,idx+2)][k], t) for k in range(K)))
+    return out
+
+# ---------- مقطع جسم مرسوم بنقاط تحكم (كما يرسم المصممون المقطع العرضي) ----------
+def _section_loop(s):
+    x,zT,wT,zS,wS,zM,wM,zL,wL,zB,wB = s
+    P = [(0.0,zT),(wT,zT-0.015),(wS,zS),(wM,zM),(wL,zL),(wB,zB+0.02),(0.0,zB)]
+    loop = P + [(-yy,zz) for (yy,zz) in reversed(P[1:-1])]
+    # تنعيم الحلقة بمنحنى Catmull-Rom مغلق (يمنع كسر الانعكاس عند نقاط التحكم)
+    sm = []; n = len(loop)
+    for i in range(n):
+        p0 = loop[(i-1)%n]; p1 = loop[i]; p2 = loop[(i+1)%n]; p3 = loop[(i+2)%n]
+        for j in range(4):
+            u = j/4
+            yy = 0.5*((2*p1[0])+(-p0[0]+p2[0])*u+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*u*u+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*u*u*u)
+            zz = 0.5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u*u+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u*u*u)
+            sm.append((yy,zz))
+    return sm, (zT+zB)/2
+
 def profile(s, th):
-    x, w, y0, y1 = s
-    mid = (y0+y1)/2; topH = y1-mid; botH = mid-y0
-    co = math.cos(th); si = math.sin(th)
-    yy = w*math.copysign(abs(co)**0.72, co)
-    if si >= 0:
-        zz = mid + topH*(si**0.62)
-        yy *= 1-0.10*(si**2.2)                       # انحسار علوي ناعم
-    else:
-        zz = mid + botH*si
-        yy *= 1-0.14*((-si)**1.5)                    # دسّ سفلي Tuck-under يخلق ظلاً
-    # خط كتف عظمي واحد حاد (Bone line) — الخط البنيوي الأول
-    yy *= 1 + 0.022*G(zz, 0.80, 0.045)
-    # تقويس سلبي في الباب (Negative space) — الخط البنيوي الثاني ضمنياً
-    yy *= 1 - 0.055*G(zz, 0.55, 0.13)*G(x, 0.05, 0.80)
-    # أحجام منتفخة فوق العجلات (Volumes over wheels)
-    yy *= 1 + (0.030*G(x, 1.45, 0.40) + 0.038*G(x, -1.45, 0.46))*G(zz, 0.80, 0.24)
-    # تجويف خفيف خلف القوس الأمامي يحرر الهواء بصرياً
-    yy *= 1 - 0.030*G(x, 0.92, 0.16)*G(zz, 0.52, 0.16)
+    loop, cz = _section_loop(s)
+    x = s[0]
+    dy, dz = math.cos(th), math.sin(th)
+    best = None
+    n = len(loop)
+    for i in range(n):
+        ay,az = loop[i]; by,bz = loop[(i+1)%n]
+        ex,ez = by-ay, bz-az
+        den = dy*ez - dz*ex
+        if abs(den) < 1e-9: continue
+        ax, azz = ay, az-cz
+        tt = (ax*ez - azz*ex)/den
+        uu = (ax*dz - azz*dy)/den
+        if tt > 1e-6 and -0.01 <= uu <= 1.01 and (best is None or tt < best):
+            best = tt
+    if best is None: best = 0.5
+    yy = best*dy; zz = cz + best*dz
+    # لمسات نحت فوق المقطع المرسوم
+    yy *= 1 + 0.016*G(zz, s[3], 0.045)                                   # إبراز خط الكتف
+    yy *= 1 - 0.05*G(zz, 0.55, 0.13)*G(x, 0.05, 0.80)                    # فراغ محفور بالباب
+    yy *= 1 + (0.022*G(x, 1.45, 0.40) + 0.028*G(x, -1.45, 0.46))*G(zz, 0.72, 0.24)  # حجم فوق العجلات
+    yy *= 1 - 0.025*G(x, 0.92, 0.16)*G(zz, 0.50, 0.16)                   # تحرير خلف القوس الأمامي
     return yy, zz
 
 def ring(s, radial):
     return [(s[0],)+profile(s, j/radial*2*math.pi) for j in range(radial)]
 
 def loft(name, stations, material, radial=36, subdiv=1, prof=None):
-    sampled = cr_sample(stations, 56)
+    sampled = crN(stations, 64) if prof else cr_sample(stations, 56)
     verts = []; faces = []
     for s in sampled:
         if prof: verts.extend(prof(s, radial))
@@ -123,7 +151,9 @@ def loft(name, stations, material, radial=36, subdiv=1, prof=None):
             a=i*R+j; b=i*R+(j+1)%R; c=(i+1)*R+j; d=(i+1)*R+(j+1)%R
             faces.append((a,d,b)); faces.append((a,c,d))
     for si2, flip in ((0, True), (len(sampled)-1, False)):
-        s = sampled[si2]; ci = len(verts); verts.append((s[0], 0, (s[2]+s[3])/2))
+        s = sampled[si2]; ci = len(verts)
+        _cz = (s[1]+s[9])/2 if prof else (s[2]+s[3])/2
+        verts.append((s[0], 0, _cz))
         for j in range(R):
             a=si2*R+j; b=si2*R+(j+1)%R
             faces.append((ci,a,b) if flip else (ci,b,a))
@@ -153,11 +183,29 @@ def cyl(name, loc, radius, depth, material, rot=(math.pi/2,0,0), verts=36):
 
 # ---------- الجسم: محطات مرسومة بنِسب GT كلاسيكية ----------
 BODY_ST = [
-    ( 2.40,0.45,0.30,0.55),( 2.34,0.78,0.22,0.66),( 2.18,0.88,0.17,0.74),( 1.95,0.93,0.14,0.80),
-    ( 1.70,0.955,0.13,0.85),( 1.45,0.985,0.13,0.88),( 1.20,0.94,0.13,0.92),( 0.90,0.915,0.13,0.95),
-    ( 0.50,0.90,0.13,0.97),( 0.10,0.895,0.13,0.98),(-0.30,0.91,0.13,0.98),(-0.70,0.94,0.13,0.975),
-    (-1.10,0.975,0.13,0.96),(-1.45,1.00,0.13,0.94),(-1.75,0.99,0.14,0.92),(-2.05,0.95,0.16,0.90),
-    (-2.25,0.89,0.20,0.87),(-2.38,0.80,0.26,0.84),(-2.42,0.62,0.34,0.80),
+    ( 2.42,0.60,0.18,0.52,0.34,0.42,0.40,0.30,0.30,0.30,0.12),
+    ( 2.36,0.68,0.30,0.58,0.55,0.44,0.68,0.28,0.52,0.24,0.25),
+    ( 2.22,0.74,0.40,0.63,0.70,0.45,0.82,0.24,0.66,0.19,0.38),
+    ( 2.02,0.79,0.46,0.66,0.80,0.45,0.895,0.22,0.74,0.155,0.46),
+    ( 1.78,0.83,0.49,0.685,0.85,0.45,0.935,0.21,0.78,0.14,0.50),
+    ( 1.55,0.86,0.505,0.70,0.875,0.45,0.96,0.205,0.80,0.135,0.52),
+    ( 1.45,0.865,0.51,0.705,0.885,0.45,0.972,0.20,0.81,0.135,0.53),
+    ( 1.25,0.885,0.52,0.715,0.885,0.45,0.95,0.20,0.795,0.135,0.52),
+    ( 1.00,0.915,0.525,0.73,0.875,0.455,0.925,0.20,0.775,0.135,0.51),
+    ( 0.65,0.945,0.53,0.75,0.865,0.46,0.905,0.20,0.755,0.135,0.50),
+    ( 0.30,0.965,0.535,0.765,0.86,0.46,0.898,0.20,0.748,0.135,0.50),
+    ( 0.00,0.975,0.535,0.77,0.862,0.46,0.90,0.20,0.75,0.135,0.50),
+    (-0.35,0.975,0.535,0.768,0.87,0.46,0.91,0.20,0.76,0.135,0.50),
+    (-0.70,0.97,0.53,0.76,0.885,0.455,0.935,0.20,0.775,0.135,0.51),
+    (-1.05,0.955,0.525,0.745,0.90,0.45,0.965,0.20,0.795,0.135,0.52),
+    (-1.35,0.94,0.515,0.73,0.905,0.45,0.988,0.205,0.805,0.135,0.525),
+    (-1.45,0.935,0.51,0.725,0.907,0.45,0.995,0.205,0.81,0.14,0.53),
+    (-1.70,0.92,0.50,0.715,0.90,0.45,0.985,0.21,0.80,0.145,0.52),
+    (-1.95,0.905,0.485,0.70,0.885,0.45,0.96,0.215,0.775,0.155,0.50),
+    (-2.15,0.885,0.465,0.685,0.865,0.45,0.925,0.22,0.74,0.17,0.47),
+    (-2.30,0.865,0.44,0.67,0.84,0.455,0.885,0.23,0.705,0.185,0.44),
+    (-2.40,0.845,0.40,0.655,0.795,0.46,0.83,0.24,0.65,0.21,0.40),
+    (-2.44,0.83,0.34,0.645,0.72,0.47,0.75,0.26,0.58,0.25,0.34),
 ]
 body = loft("Body", BODY_ST, PAINT, radial=40, subdiv=1, prof=lambda s, r: ring(s, r))
 
@@ -175,7 +223,7 @@ for _wx in (1.45, -1.45):
 for _wx in (1.45, -1.45):
     for _sz in (1,-1):
         bpy.ops.mesh.primitive_torus_add(major_radius=0.418, minor_radius=0.018, major_segments=44, minor_segments=10,
-                                         location=(_wx, _sz*0.90, 0.365), rotation=(math.pi/2,0,0))
+                                         location=(_wx, _sz*0.82, 0.365), rotation=(math.pi/2,0,0))
         _lip = bpy.context.active_object; _lip.name = "ArchLip"
         import bmesh as _bm
         _b = _bm.new(); _b.from_mesh(_lip.data)
@@ -186,7 +234,7 @@ for _wx in (1.45, -1.45):
 # ---------- مقصورة متراجعة (غطاء طويل) وسقف منساب ----------
 CABIN_ST = [
     ( 0.85,0.28,0.93,0.97),( 0.62,0.48,0.92,1.08),( 0.35,0.575,0.92,1.22),( 0.05,0.615,0.92,1.30),
-    (-0.30,0.63,0.92,1.335),(-0.65,0.625,0.92,1.325),(-1.00,0.59,0.92,1.27),(-1.35,0.52,0.92,1.17),
+    (-0.30,0.63,0.92,1.315),(-0.65,0.625,0.92,1.305),(-1.00,0.59,0.92,1.27),(-1.35,0.52,0.92,1.17),
     (-1.65,0.40,0.92,1.05),(-1.85,0.28,0.92,0.97),
 ]
 cabin = loft("Cabin", CABIN_ST, GLASSM, radial=28, subdiv=1)
@@ -227,7 +275,7 @@ def ribbon(name, pairs, material):
     ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
     set_mat(ob, material); smooth(ob); return ob
 
-_sampledB = cr_sample(BODY_ST, 90)
+_sampledB = crN(BODY_ST, 90)
 def surf_pt(x0, th):
     s = min(_sampledB, key=lambda q: abs(q[0]-x0))
     yy, zz = profile(s, th)
@@ -263,32 +311,36 @@ for _sz in (1,-1):
 
 # ---------- هوية ضوئية: شفرة أمامية كاملة العرض + شريط خلفي ----------
 for _yy in (-0.52,-0.26,0.0,0.26,0.52):
-    _xx = 2.345 - 0.075*(_yy/0.52)**2
+    _xx = 2.435 - 0.10*(_yy/0.52)**2
     box("FrontHousing", (_xx-0.015,_yy,0.662), (0.06,0.315,0.080), BGLOSS, 0.025, rot=(0,-0.08,-_yy*0.50))
     box("FrontLightBlade", (_xx+0.012,_yy,0.672), (0.03,0.30,0.028), LEDM, 0.011, rot=(0,-0.08,-_yy*0.50))
 # سبليتر كاربوني رفيع تحت الشريط الأمامي
-box("Splitter", (2.36,0,0.155), (0.24,1.15,0.028), CARBON, 0.010, rot=(0,-0.03,0))
+box("Splitter", (2.42,0,0.155), (0.24,1.15,0.028), CARBON, 0.010, rot=(0,-0.03,0))
 # شريط سفلي أمامي مدمج بنفس عرض ولغة الديفيوزر الخلفي تماماً
-box("FrontValance", (2.26,0,0.295), (0.13,1.34,0.17), BGLOSS, 0.04, rot=(0,-0.05,0))
-box("FrontIntakeSlit", (2.315,0,0.315), (0.05,1.08,0.075), MATT, 0.02, rot=(0,-0.05,0))
+box("FrontValance", (2.375,0,0.295), (0.13,0.62,0.17), BGLOSS, 0.04, rot=(0,-0.05,0))
+for _sz in (1,-1):
+    box("FrontValanceSide", (2.31,_sz*0.50,0.295), (0.12,0.55,0.16), BGLOSS, 0.035, rot=(0,-0.05,_sz*-0.38))
+box("FrontIntakeSlit", (2.415,0,0.315), (0.05,0.95,0.075), MATT, 0.02, rot=(0,-0.05,0))
 for _i in range(5):
-    box("FrontFin", (2.315,-0.44+_i*0.22,0.315), (0.045,0.014,0.07), BGLOSS, 0.004, rot=(0,-0.05,0))
+    box("FrontFin", (2.415,-0.36+_i*0.18,0.315), (0.045,0.014,0.07), BGLOSS, 0.004, rot=(0,-0.05,0))
 
-box("RearHousing", (-2.385,0,0.80), (0.06,1.42,0.075), BGLOSS, 0.028, rot=(0,0.05,0))
-box("RearLightBar", (-2.405,0,0.805), (0.03,1.36,0.028), TAILM, 0.011, rot=(0,0.05,0))
+box("RearHousing", (-2.45,0,0.80), (0.06,1.42,0.075), BGLOSS, 0.028, rot=(0,0.05,0))
+box("RearLightBar", (-2.47,0,0.805), (0.03,1.36,0.028), TAILM, 0.011, rot=(0,0.05,0))
 # ذيل مقصوص: شفة Ducktail كاربونية
 box("Ducktail", (-2.33,0,0.885), (0.20,1.28,0.030), CARBON, 0.012, rot=(0,0.10,0))
 # ديفيوزر بزعانف
-box("Diffuser", (-2.30,0,0.235), (0.24,1.34,0.13), CARBON, 0.03, rot=(0,0.05,0))
+box("Diffuser", (-2.375,0,0.235), (0.24,0.62,0.13), CARBON, 0.03, rot=(0,0.05,0))
+for _sz in (1,-1):
+    box("DiffuserSide", (-2.31,_sz*0.50,0.235), (0.22,0.55,0.12), CARBON, 0.025, rot=(0,0.05,_sz*0.38))
 for _i in range(5):
-    box("DiffFin", (-2.33, -0.48+_i*0.24, 0.225), (0.20,0.016,0.11), BGLOSS, 0.005, rot=(0,0.05,0))
+    box("DiffFin", (-2.40, -0.48+_i*0.24, 0.225), (0.20,0.016,0.11), BGLOSS, 0.005, rot=(0,0.05,0))
 # شعار مفهوم أصلي: قرص معدني أمام/خلف
-bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(2.402,0,0.47), rotation=(0,math.pi/2,0))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(2.432,0,0.47), rotation=(0,math.pi/2,0))
 _bf = bpy.context.active_object; _bf.name = "BadgeF"; set_mat(_bf, CHROME); smooth(_bf)
-cyl("BadgeFCore", (2.40,0,0.47), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
-bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(-2.422,0,0.66), rotation=(0,math.pi/2,0))
+cyl("BadgeFCore", (2.43,0,0.47), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(-2.452,0,0.66), rotation=(0,math.pi/2,0))
 _br = bpy.context.active_object; _br.name = "BadgeR"; set_mat(_br, CHROME); smooth(_br)
-cyl("BadgeRCore", (-2.42,0,0.66), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
+cyl("BadgeRCore", (-2.45,0,0.66), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
 
 # ---------- داخلية مرئية عبر الزجاج ----------
 box("InteriorTub", (-0.10,0,0.72), (2.0,1.02,0.22), LEATH, 0.07)

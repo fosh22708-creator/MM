@@ -108,15 +108,17 @@ def build_wheel(name, W, Rt=0.365, Rr=0.267):
     parts_rim.append(_bar)
     # شفة خارجية مصقولة
     parts_rim.append(torus(name+"_Lip", (0, -W/2+0.012, 0), Rr-0.008, 0.011, RIMC, maj=48, mino=10))
-    # خمس شفرات توربينية ملتوية
-    for k in range(5):
-        a = k/5*2*math.pi
+    # عشر زعانف توربينية رفيعة ملتوية (قراءة احترافية)
+    for k in range(10):
+        a = k/10*2*math.pi
         ca, sa = math.cos(a), math.sin(a)
-        bl = box(name+"_Blade", (ca*0.128, -W/2+0.032, sa*0.128), (0.205, 0.030, 0.088), RIMD, bevel=0.008)
-        bl.rotation_euler = (math.radians(24), -a, 0)
+        bl = box(name+"_Blade", (ca*0.130, -W/2+0.032, sa*0.130), (0.200, 0.026, 0.046), RIMD, bevel=0.006)
+        bl.rotation_euler = (math.radians(30), -a, 0)
         parts_rim.append(bl)
+    # حلقة داخلية كروم رفيعة تربط الزعانف بصرياً
+    parts_rim.append(torus(name+"_InnerRing", (0, -W/2+0.034, 0), 0.205, 0.007, RIMC, maj=44, mino=8))
     # قرص مركزي + غطاء + صواميل
-    parts_rim.append(cyl(name+"_Hub", (0, -W/2+0.030, 0), 0.062, 0.030, RIMD, verts=28))
+    parts_rim.append(cyl(name+"_Hub", (0, -W/2+0.030, 0), 0.052, 0.030, RIMD, verts=28))
     parts_rim.append(cyl(name+"_Cap", (0, -W/2+0.016, 0), 0.036, 0.012, TEAL, verts=24))
     for k in range(5):
         a = k/5*2*math.pi + 0.31

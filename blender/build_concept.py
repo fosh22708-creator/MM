@@ -163,18 +163,18 @@ body = loft("Body", BODY_ST, PAINT, radial=40, subdiv=1, prof=lambda s, r: ring(
 
 # فتحات أقواس حقيقية + بطون داخلية
 for _wx in (1.45, -1.45):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.44, depth=2.4, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.405, depth=2.4, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
     _cut = bpy.context.active_object; _cut.name = "ArchCut"
     _mod = body.modifiers.new("Arch", 'BOOLEAN'); _mod.operation = 'DIFFERENCE'; _mod.solver = 'EXACT'; _mod.object = _cut
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.modifier_apply(modifier=_mod.name)
     bpy.data.objects.remove(_cut, do_unlink=True)
-    cyl("WheelWell", (_wx,0,0.365), 0.435, 1.15, MATT)
+    cyl("WheelWell", (_wx,0,0.365), 0.40, 1.15, MATT)
 
 # شفاه أقواس بلون الجسم (حلقة مقصوصة عند سطح الجسم تقريباً بحلقة كاملة يخفي الجسم داخلها)
 for _wx in (1.45, -1.45):
     for _sz in (1,-1):
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.452, minor_radius=0.020, major_segments=44, minor_segments=10,
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.418, minor_radius=0.018, major_segments=44, minor_segments=10,
                                          location=(_wx, _sz*0.90, 0.365), rotation=(math.pi/2,0,0))
         _lip = bpy.context.active_object; _lip.name = "ArchLip"
         import bmesh as _bm
@@ -256,16 +256,18 @@ for _sz in (1,-1):
     box("DoorHandle", (-0.55, _sz*(abs(yy)+0.004), 0.86), (0.17,0.016,0.028), BGLOSS, 0.008)
     # مرآة انسيابية على ذراع + سطح عاكس
     box("MirrorArm", (0.62, _sz*0.90, 1.00), (0.075,0.12,0.02), BGLOSS, 0.008)
-    box("Mirror", (0.58, _sz*0.965, 1.04), (0.17,0.08,0.075), BGLOSS, 0.032)
+    box("Mirror", (0.58, _sz*0.965, 1.04), (0.19,0.085,0.080), BGLOSS, 0.036)
     box("MirrorGlass", (0.58, _sz*1.008, 1.04), (0.145,0.010,0.058), CHROME, 0.005)
     # عتبة سفلية داكنة (Light-catcher مقلوب: ظل يخفف الكتلة)
     box("SideSkirt", (-0.05, _sz*0.80, 0.155), (2.05,0.10,0.075), CARBON, 0.025)
 
 # ---------- هوية ضوئية: شفرة أمامية كاملة العرض + شريط خلفي ----------
-for _yy in (-0.56,-0.28,0.0,0.28,0.56):
-    _xx = 2.345 - 0.085*(_yy/0.56)**2
-    box("FrontHousing", (_xx-0.015,_yy,0.662), (0.06,0.30,0.080), BGLOSS, 0.025, rot=(0,-0.08,-_yy*0.50))
-    box("FrontLightBlade", (_xx+0.012,_yy,0.672), (0.03,0.285,0.028), LEDM, 0.011, rot=(0,-0.08,-_yy*0.50))
+for _yy in (-0.52,-0.26,0.0,0.26,0.52):
+    _xx = 2.345 - 0.075*(_yy/0.52)**2
+    box("FrontHousing", (_xx-0.015,_yy,0.662), (0.06,0.315,0.080), BGLOSS, 0.025, rot=(0,-0.08,-_yy*0.50))
+    box("FrontLightBlade", (_xx+0.012,_yy,0.672), (0.03,0.30,0.028), LEDM, 0.011, rot=(0,-0.08,-_yy*0.50))
+# سبليتر كاربوني رفيع تحت الشريط الأمامي
+box("Splitter", (2.36,0,0.155), (0.24,1.15,0.028), CARBON, 0.010, rot=(0,-0.03,0))
 # شريط سفلي أمامي مدمج بنفس عرض ولغة الديفيوزر الخلفي تماماً
 box("FrontValance", (2.26,0,0.295), (0.13,1.34,0.17), BGLOSS, 0.04, rot=(0,-0.05,0))
 box("FrontIntakeSlit", (2.315,0,0.315), (0.05,1.08,0.075), MATT, 0.02, rot=(0,-0.05,0))
@@ -341,10 +343,13 @@ glass_trim()
 
 def end_seam(name, x_lo, x_hi, zt):
     for sgn in (1,-1):
+        sts = [q for q in _sampledB if x_lo <= q[0] <= x_hi]
+        rng = [(-1.2 + 2.4*i/60) if sgn>0 else (math.pi-1.2 + 2.4*i/60) for i in range(61)]
+        ths = [min(rng, key=lambda a: abs(profile(s, a)[1]-zt)) for s in sts]
+        for _sm in range(3):  # تنعيم تسلسل الزوايا حتى لا يتموّج الخط
+            ths = [ths[0]] + [(ths[i-1]+2*ths[i]+ths[i+1])/4 for i in range(1, len(ths)-1)] + [ths[-1]]
         pairs = []
-        for s in [q for q in _sampledB if x_lo <= q[0] <= x_hi]:
-            rng = [(-1.2 + 2.4*i/60) if sgn>0 else (math.pi-1.2 + 2.4*i/60) for i in range(61)]
-            th = min(rng, key=lambda a: abs(profile(s, a)[1]-zt))
+        for s, th in zip(sts, ths):
             row = []
             for thh in (th-0.035, th+0.035):
                 yy, zz = profile(s, thh)
@@ -353,5 +358,27 @@ def end_seam(name, x_lo, x_hi, zt):
         ribbon(name, pairs, MATT)
 end_seam("FrontSeam", 2.02, 2.36, 0.52)
 end_seam("RearSeam", -2.36, -2.02, 0.54)
+
+# قوائم زجاج عمودية تتبع سطح المقصورة (تقسيم زجاج جانبي احترافي)
+def cabin_pt(s, th):
+    x,w,y0,y1 = s; mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
+    co=math.cos(th); si=math.sin(th)
+    yy = w*math.copysign(abs(co)**0.70, co)
+    if si >= 0: zz = mid+topH*(si**0.50); yy *= 1-0.44*(si**1.1)
+    else: zz = mid+botH*si
+    return yy, zz
+_cabS = cr_sample(CABIN_ST, 80)
+for _px, _nm in ((-0.52,"BPillar"), (-1.08,"QuarterPillar")):
+    _s = min(_cabS, key=lambda q: abs(q[0]-_px))
+    for _sz in (1,-1):
+        pairs = []
+        ths = [(-1.05 + 2.0*i/20) if _sz>0 else (math.pi-1.05 + 2.0*i/20) for i in range(21)]
+        for th in ths:
+            row = []
+            for dx in (-0.022, 0.022):
+                yy, zz = cabin_pt(_s, th)
+                row.append((_s[0]+dx, yy*1.012, zz))
+            pairs.append(tuple(row))
+        ribbon(_nm, pairs, BGLOSS)
 
 print("AURORA GT BUILD OK:", len(bpy.data.objects), "objects")

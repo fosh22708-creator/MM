@@ -1,0 +1,279 @@
+# ============================================================
+# AURORA GT — تصميم هيكل أصلي من الصفر (Concept v1)
+# فلسفة مستعارة من كبار المصمّمين المدفوعين (انظر DESIGN-PHILOSOPHY.md):
+#  - النِّسب أولاً: محور طويل، مقصورة متراجعة، وقفة عريضة
+#  - خطّان فقط يبنيان الجسم كله؛ الباقي نحت وتوتّر سطحي (Tension)
+#  - جسم انسيابي (Fuselage): أنف مستدير وذيل مقصوص حاد (Kamm)
+#  - أحجام فوق العجلات، تقويس سلبي في الباب، ودسّ سفلي (Tuck-under)
+# التشغيل داخل Blender عبر MCP أو: blender -b --python build_concept.py
+# (يبني الهيكل فقط — بلا عجلات؛ التايرات المخزونة تُركّب للمعاينة فقط)
+# ============================================================
+import bpy, math
+from mathutils import Vector
+
+# تنظيف المشهد
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.object.delete(use_global=False)
+for coll in (bpy.data.meshes, bpy.data.curves, bpy.data.cameras, bpy.data.lights):
+    pass
+
+# ---------- خامات ----------
+def mat(name, color, metallic=0.0, roughness=0.4, coat=0.0, emission=None, estr=0.0, alpha=1.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    bs = m.node_tree.nodes["Principled BSDF"]
+    bs.inputs["Base Color"].default_value = (*color, 1)
+    bs.inputs["Metallic"].default_value = metallic
+    bs.inputs["Roughness"].default_value = roughness
+    if "Coat Weight" in bs.inputs: bs.inputs["Coat Weight"].default_value = coat
+    if "Coat Roughness" in bs.inputs: bs.inputs["Coat Roughness"].default_value = 0.05
+    if emission:
+        bs.inputs["Emission Color"].default_value = (*emission, 1)
+        bs.inputs["Emission Strength"].default_value = estr
+    if alpha < 1.0:
+        bs.inputs["Alpha"].default_value = alpha
+        m.surface_render_method = 'DITHERED'
+    return m
+
+PAINT  = mat("AuroraPaint", (0.015,0.14,0.13), metallic=0.25, roughness=0.20, coat=1.0)  # أخضر بترولي عميق
+CARBON = mat("Carbon",  (0.012,0.014,0.018), metallic=0.6, roughness=0.35, coat=0.8)
+BGLOSS = mat("BlackGloss", (0.004,0.005,0.008), metallic=0.8, roughness=0.12, coat=1.0)
+MATT   = mat("MatteBlack", (0.008,0.008,0.01), roughness=0.95)
+GLASSM = mat("Glass", (0.008,0.016,0.028), metallic=0.4, roughness=0.05, coat=1.0, alpha=0.60)
+CHROME = mat("DarkChrome", (0.11,0.13,0.16), metallic=1.0, roughness=0.22)
+LEDM   = mat("LightBlade", (0.85,0.93,1.0), emission=(0.55,0.8,1.0), estr=6.0, roughness=0.2)
+TAILM  = mat("TailBlade", (0.3,0.0,0.02), emission=(1.0,0.04,0.08), estr=5.0, roughness=0.2)
+
+# رقائق معدنية مجهرية في الطلاء
+_nt = PAINT.node_tree
+_nz = _nt.nodes.new('ShaderNodeTexNoise'); _nz.inputs['Scale'].default_value = 900; _nz.inputs['Detail'].default_value = 2
+_bp = _nt.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.012; _bp.inputs['Distance'].default_value = 0.01
+_nt.links.new(_nz.outputs['Fac'], _bp.inputs['Height'])
+_nt.links.new(_bp.outputs['Normal'], _nt.nodes['Principled BSDF'].inputs['Normal'])
+
+def set_mat(o, m): o.data.materials.append(m)
+def smooth(o):
+    for p in o.data.polygons: p.use_smooth = True
+def add_subdiv(o, levels=1):
+    mod = o.modifiers.new("Subdiv", 'SUBSURF'); mod.levels = levels; mod.render_levels = levels
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    wn = o.modifiers.new("WN", 'WEIGHTED_NORMAL'); wn.keep_sharp = True
+    bpy.ops.object.modifier_apply(modifier=wn.name)
+    try:
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(30))
+    except Exception: pass
+
+def cr_sample(stations, N):
+    def cr(p0,p1,p2,p3,t):
+        return 0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t)
+    out = []
+    for i in range(N):
+        f = i/(N-1)*(len(stations)-1); idx = min(len(stations)-2, int(f)); t = f-idx
+        out.append(tuple(cr(stations[max(0,idx-1)][k], stations[idx][k], stations[idx+1][k], stations[min(len(stations)-1,idx+2)][k], t) for k in range(4)))
+    return out
+
+def G(v, c, w):  # غاوسي
+    return math.exp(-((v-c)/w)**2)
+
+# ---------- مقطع الجسم: نحت بتوتّر سطحي لا بيضة مكررة ----------
+def profile(s, th):
+    x, w, y0, y1 = s
+    mid = (y0+y1)/2; topH = y1-mid; botH = mid-y0
+    co = math.cos(th); si = math.sin(th)
+    yy = w*math.copysign(abs(co)**0.72, co)
+    if si >= 0:
+        zz = mid + topH*(si**0.62)
+        yy *= 1-0.10*(si**2.2)                       # انحسار علوي ناعم
+    else:
+        zz = mid + botH*si
+        yy *= 1-0.14*((-si)**1.5)                    # دسّ سفلي Tuck-under يخلق ظلاً
+    # خط كتف عظمي واحد حاد (Bone line) — الخط البنيوي الأول
+    yy *= 1 + 0.022*G(zz, 0.80, 0.045)
+    # تقويس سلبي في الباب (Negative space) — الخط البنيوي الثاني ضمنياً
+    yy *= 1 - 0.055*G(zz, 0.55, 0.13)*G(x, 0.05, 0.80)
+    # أحجام منتفخة فوق العجلات (Volumes over wheels)
+    yy *= 1 + (0.030*G(x, 1.45, 0.40) + 0.038*G(x, -1.45, 0.46))*G(zz, 0.80, 0.24)
+    # تجويف خفيف خلف القوس الأمامي يحرر الهواء بصرياً
+    yy *= 1 - 0.030*G(x, 0.92, 0.16)*G(zz, 0.52, 0.16)
+    return yy, zz
+
+def ring(s, radial):
+    return [(s[0],)+profile(s, j/radial*2*math.pi) for j in range(radial)]
+
+def loft(name, stations, material, radial=36, subdiv=1, prof=None):
+    sampled = cr_sample(stations, 56)
+    verts = []; faces = []
+    for s in sampled:
+        if prof: verts.extend(prof(s, radial))
+        else:
+            x, w, y0, y1 = s; mid = (y0+y1)/2; topH = y1-mid; botH = mid-y0
+            for j in range(radial):
+                th = j/radial*2*math.pi; co = math.cos(th); si = math.sin(th)
+                yy = w*math.copysign(abs(co)**0.70, co)
+                if si >= 0: zz = mid+topH*(si**0.50); yy *= 1-0.44*(si**1.1)
+                else: zz = mid+botH*si
+                verts.append((x, yy, zz))
+    R = radial
+    for i in range(len(sampled)-1):
+        for j in range(R):
+            a=i*R+j; b=i*R+(j+1)%R; c=(i+1)*R+j; d=(i+1)*R+(j+1)%R
+            faces.append((a,d,b)); faces.append((a,c,d))
+    for si2, flip in ((0, True), (len(sampled)-1, False)):
+        s = sampled[si2]; ci = len(verts); verts.append((s[0], 0, (s[2]+s[3])/2))
+        for j in range(R):
+            a=si2*R+j; b=si2*R+(j+1)%R
+            faces.append((ci,a,b) if flip else (ci,b,a))
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for loop in me.loops:
+        vi = loop.vertex_index
+        uv.data[loop.index].uv = ((vi//R)/(len(sampled)-1)*4.0, (vi%R)/R) if vi < len(sampled)*R else (0.5, 0.5)
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    set_mat(ob, material); smooth(ob)
+    if subdiv: add_subdiv(ob, subdiv)
+    return ob
+
+def box(name, loc, dims, material, bevel=0.03, rot=(0,0,0)):
+    bpy.ops.mesh.primitive_cube_add(location=loc, rotation=rot)
+    ob = bpy.context.active_object; ob.name = name; ob.dimensions = dims
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel > 0:
+        mod = ob.modifiers.new("Bevel", 'BEVEL'); mod.width = bevel; mod.segments = 3
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    set_mat(ob, material); smooth(ob); return ob
+
+def cyl(name, loc, radius, depth, material, rot=(math.pi/2,0,0), verts=36):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=loc, rotation=rot)
+    ob = bpy.context.active_object; ob.name = name
+    set_mat(ob, material); smooth(ob); return ob
+
+# ---------- الجسم: محطات مرسومة بنِسب GT كلاسيكية ----------
+BODY_ST = [
+    ( 2.40,0.45,0.30,0.55),( 2.34,0.78,0.22,0.66),( 2.18,0.88,0.17,0.74),( 1.95,0.93,0.14,0.80),
+    ( 1.70,0.955,0.13,0.85),( 1.45,0.985,0.13,0.88),( 1.20,0.94,0.13,0.92),( 0.90,0.915,0.13,0.95),
+    ( 0.50,0.90,0.13,0.97),( 0.10,0.895,0.13,0.98),(-0.30,0.91,0.13,0.98),(-0.70,0.94,0.13,0.975),
+    (-1.10,0.975,0.13,0.96),(-1.45,1.00,0.13,0.94),(-1.75,0.99,0.14,0.92),(-2.05,0.95,0.16,0.90),
+    (-2.25,0.89,0.20,0.87),(-2.38,0.80,0.26,0.84),(-2.42,0.62,0.34,0.80),
+]
+body = loft("Body", BODY_ST, PAINT, radial=40, subdiv=1, prof=lambda s, r: ring(s, r))
+
+# فتحات أقواس حقيقية + بطون داخلية
+for _wx in (1.45, -1.45):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.44, depth=2.4, location=(_wx,0,0.365), rotation=(math.pi/2,0,0))
+    _cut = bpy.context.active_object; _cut.name = "ArchCut"
+    _mod = body.modifiers.new("Arch", 'BOOLEAN'); _mod.operation = 'DIFFERENCE'; _mod.solver = 'EXACT'; _mod.object = _cut
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.modifier_apply(modifier=_mod.name)
+    bpy.data.objects.remove(_cut, do_unlink=True)
+    cyl("WheelWell", (_wx,0,0.365), 0.435, 1.15, MATT)
+
+# شفاه أقواس بلون الجسم (حلقة مقصوصة عند سطح الجسم تقريباً بحلقة كاملة يخفي الجسم داخلها)
+for _wx in (1.45, -1.45):
+    for _sz in (1,-1):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.452, minor_radius=0.020, major_segments=44, minor_segments=10,
+                                         location=(_wx, _sz*0.90, 0.365), rotation=(math.pi/2,0,0))
+        _lip = bpy.context.active_object; _lip.name = "ArchLip"
+        import bmesh as _bm
+        _b = _bm.new(); _b.from_mesh(_lip.data)
+        _bm.ops.delete(_b, geom=[v for v in _b.verts if v.co.y < -0.06], context='VERTS')
+        _b.to_mesh(_lip.data); _b.free()
+        set_mat(_lip, PAINT); smooth(_lip)
+
+# ---------- مقصورة متراجعة (غطاء طويل) وسقف منساب ----------
+CABIN_ST = [
+    ( 0.85,0.28,0.93,0.97),( 0.62,0.48,0.92,1.08),( 0.35,0.575,0.92,1.22),( 0.05,0.615,0.92,1.30),
+    (-0.30,0.63,0.92,1.335),(-0.65,0.625,0.92,1.325),(-1.00,0.59,0.92,1.27),(-1.35,0.52,0.92,1.17),
+    (-1.65,0.40,0.92,1.05),(-1.85,0.28,0.92,0.97),
+]
+cabin = loft("Cabin", CABIN_ST, GLASSM, radial=28, subdiv=1)
+
+# شريط سقف كاربوني يربط الزجاج بصرياً
+def roof_band():
+    sampled = cr_sample(CABIN_ST, 40); steps = 8; verts = []; faces = []
+    for s in sampled:
+        x,w,y0,y1 = s; mid=(y0+y1)/2; topH=y1-mid
+        for j in range(steps+1):
+            th = 0.85+(2.29-0.85)*j/steps; co=math.cos(th); si=math.sin(th)
+            yy = w*math.copysign(abs(co)**0.70, co); yy *= 1-0.50*(si**1.1)
+            zz = mid+topH*(max(si,0)**0.52)
+            verts.append((x, yy*1.012, zz+0.006))
+    cols = steps+1
+    for i in range(len(sampled)-1):
+        for j in range(steps):
+            a=i*cols+j; b=a+1; c=a+cols; d=c+1
+            faces.append((a,d,b)); faces.append((a,c,d))
+    me = bpy.data.meshes.new("RoofBand"); me.from_pydata(verts, [], faces); me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for loop in me.loops: uv.data[loop.index].uv = (verts[loop.vertex_index][0]/5+0.5, verts[loop.vertex_index][2])
+    ob = bpy.data.objects.new("RoofBand", me); bpy.context.collection.objects.link(ob)
+    set_mat(ob, CARBON); smooth(ob); return ob
+roof_band()
+box("SharkFin", (-0.80,0,1.315), (0.17,0.024,0.05), BGLOSS, 0.012, rot=(0,0.16,0))
+
+# ---------- فواصل أبواب تتبع السطح المنحوت ----------
+def ribbon(name, pairs, material):
+    verts = []; faces = []
+    for a,b in pairs: verts.append(a); verts.append(b)
+    for i in range(len(pairs)-1):
+        a=i*2; b=a+1; c=a+2; d=a+3
+        faces.append((a,d,b)); faces.append((a,c,d))
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for loop in me.loops: uv.data[loop.index].uv = (verts[loop.vertex_index][0]+2.5, verts[loop.vertex_index][2])
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+    set_mat(ob, material); smooth(ob); return ob
+
+_sampledB = cr_sample(BODY_ST, 90)
+def surf_pt(x0, th):
+    s = min(_sampledB, key=lambda q: abs(q[0]-x0))
+    yy, zz = profile(s, th)
+    return s, yy, zz
+
+for _sz in (1,-1):
+    for _xn, _nm in ((0.62,"DoorLineF"), (-0.78,"DoorLineR")):
+        pairs = []
+        ths = [(-1.02 + 2.04*i/24) if _sz>0 else (math.pi-1.02 + 2.04*i/24) for i in range(25)]
+        for th in ths:
+            s, yy, zz = surf_pt(_xn, th)
+            pairs.append(((s[0]-0.006, yy*1.004, zz), (s[0]+0.006, yy*1.004, zz)))
+        ribbon(_nm, pairs, MATT)
+    # خط سفلي للباب
+    pairs = []
+    thc = -0.98 if _sz>0 else math.pi+0.98
+    for s in [q for q in _sampledB if -0.78 <= q[0] <= 0.62]:
+        row = []
+        for th in (thc-0.045, thc+0.045):
+            yy, zz = profile(s, th)
+            row.append((s[0], yy*1.004, zz))
+        pairs.append(tuple(row))
+    ribbon("DoorLineB", pairs, MATT)
+    # مقبض مدمج Flush
+    s, yy, zz = surf_pt(-0.55, -0.42 if _sz>0 else math.pi+0.42)
+    box("DoorHandle", (-0.55, _sz*(abs(yy)+0.004), 0.86), (0.17,0.016,0.028), BGLOSS, 0.008)
+    # مرآة على ذراع
+    box("MirrorArm", (0.62, _sz*0.86, 1.00), (0.05,0.10,0.025), BGLOSS, 0.01)
+    box("Mirror", (0.60, _sz*0.95, 1.03), (0.15,0.075,0.085), BGLOSS, 0.028)
+    # عتبة سفلية داكنة (Light-catcher مقلوب: ظل يخفف الكتلة)
+    box("SideSkirt", (-0.05, _sz*0.80, 0.155), (2.05,0.10,0.075), CARBON, 0.025)
+
+# ---------- هوية ضوئية: شفرة أمامية كاملة العرض + شريط خلفي ----------
+box("FrontHousing", (2.315,0,0.665), (0.07,1.00,0.085), BGLOSS, 0.03, rot=(0,-0.10,0))
+box("FrontLightBlade", (2.345,0,0.675), (0.035,0.92,0.030), LEDM, 0.012, rot=(0,-0.10,0))
+box("FrontIntake", (2.30,0,0.34), (0.09,1.05,0.13), MATT, 0.035, rot=(0,-0.06,0))
+for _sz in (1,-1):
+    box("FrontCorner", (2.26,_sz*0.72,0.30), (0.14,0.30,0.10), BGLOSS, 0.03, rot=(0,-0.06,0))
+
+box("RearHousing", (-2.385,0,0.80), (0.06,1.42,0.075), BGLOSS, 0.028, rot=(0,0.05,0))
+box("RearLightBar", (-2.405,0,0.805), (0.03,1.36,0.028), TAILM, 0.011, rot=(0,0.05,0))
+# ذيل مقصوص: شفة Ducktail كاربونية
+box("Ducktail", (-2.33,0,0.885), (0.20,1.28,0.030), CARBON, 0.012, rot=(0,0.10,0))
+# ديفيوزر بزعانف
+box("Diffuser", (-2.30,0,0.235), (0.24,1.30,0.13), CARBON, 0.03, rot=(0,0.05,0))
+for _i in range(5):
+    box("DiffFin", (-2.33, -0.48+_i*0.24, 0.225), (0.20,0.016,0.11), BGLOSS, 0.005, rot=(0,0.05,0))
+# شعار مفهوم أصلي: قرص معدني أمام/خلف
+cyl("BadgeF", (2.40,0,0.46), 0.04, 0.02, CHROME, rot=(0,math.pi/2,0))
+cyl("BadgeR", (-2.425,0,0.68), 0.045, 0.02, CHROME, rot=(0,math.pi/2,0))
+
+print("AURORA GT BUILD OK:", len(bpy.data.objects), "objects")

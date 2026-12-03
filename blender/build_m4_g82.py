@@ -217,7 +217,7 @@ for _wx in (1.4285, -1.4285):
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.modifier_apply(modifier=_mod.name)
     bpy.data.objects.remove(_cut, do_unlink=True)
-    cyl("WheelWell", (_wx,0,0.365), 0.40, 1.15, MATT)
+    cyl("WheelWell", (_wx,0,0.365), 0.408, 1.15, MATT)
 
 # شفاه أقواس بلون الجسم (حلقة مقصوصة عند سطح الجسم تقريباً بحلقة كاملة يخفي الجسم داخلها)
 for _wx in (1.4285, -1.4285):
@@ -248,7 +248,7 @@ def roof_band():
             th = 0.85+(2.29-0.85)*j/steps; co=math.cos(th); si=math.sin(th)
             yy = w*math.copysign(abs(co)**0.70, co); yy *= 1-0.50*(si**1.1)
             zz = mid+topH*(max(si,0)**0.52)
-            verts.append((x, yy*1.012, zz+0.006))
+            verts.append((x, yy*1.016, zz+0.006))
     cols = steps+1
     for i in range(len(sampled)-1):
         for j in range(steps):
@@ -263,6 +263,10 @@ roof_band()
 box("SharkFin", (-0.80,0,1.315), (0.17,0.024,0.05), BGLOSS, 0.012, rot=(0,0.16,0))
 
 # ---------- فواصل أبواب تتبع السطح المنحوت ----------
+def _off(s, yy, zz, f=1.008):
+    cz = (s[1]+s[9])/2
+    return yy*f, cz+(zz-cz)*f
+
 def ribbon(name, pairs, material):
     verts = []; faces = []
     for a,b in pairs: verts.append(a); verts.append(b)
@@ -287,7 +291,7 @@ for _sz in (1,-1):
         ths = [(-1.02 + 2.04*i/24) if _sz>0 else (math.pi-1.02 + 2.04*i/24) for i in range(25)]
         for th in ths:
             s, yy, zz = surf_pt(_xn, th)
-            pairs.append(((s[0]-0.006, yy*1.004, zz), (s[0]+0.006, yy*1.004, zz)))
+            pairs.append(((s[0]-0.006, _off(s, yy, zz)[0], _off(s, yy, zz)[1]), (s[0]+0.006, _off(s, yy, zz)[0], _off(s, yy, zz)[1])))
         ribbon(_nm, pairs, MATT)
     # خط سفلي للباب
     pairs = []
@@ -296,7 +300,7 @@ for _sz in (1,-1):
         row = []
         for th in (thc-0.045, thc+0.045):
             yy, zz = profile(s, th)
-            row.append((s[0], yy*1.004, zz))
+            row.append((s[0], _off(s, yy, zz, 1.011)[0], _off(s, yy, zz, 1.011)[1]))
         pairs.append(tuple(row))
     ribbon("DoorLineB", pairs, MATT)
     # مقبض مدمج Flush
@@ -307,22 +311,21 @@ for _sz in (1,-1):
     box("Mirror", (0.58, _sz*0.965, 1.04), (0.19,0.085,0.080), BGLOSS, 0.036)
     box("MirrorGlass", (0.58, _sz*1.008, 1.04), (0.145,0.010,0.058), CHROME, 0.005)
     # عتبة سفلية داكنة (Light-catcher مقلوب: ظل يخفف الكتلة)
-    box("SideSkirt", (-0.05, _sz*0.80, 0.155), (2.05,0.10,0.075), CARBON, 0.025)
+    box("SideSkirt", (-0.05, _sz*0.77, 0.155), (2.05,0.10,0.075), CARBON, 0.025)
 
 # ---------- هوية ضوئية: شفرة أمامية كاملة العرض + شريط خلفي ----------
 # شبك كليتي عمودي مزدوج (بصمة G82) بشرائح أفقية
 for _sz in (1,-1):
     box("KidneyFrame", (2.415,_sz*0.125,0.565), (0.075,0.225,0.46), BGLOSS, 0.045)
-    box("KidneyMesh", (2.435,_sz*0.125,0.56), (0.03,0.185,0.415), MATT, 0.02)
     for _i in range(5):
-        box("KidneySlat", (2.445,_sz*0.125,0.395+_i*0.082), (0.018,0.175,0.020), BGLOSS, 0.005)
+        box("KidneySlat", (2.452,_sz*0.125,0.395+_i*0.082), (0.018,0.175,0.020), BGLOSS, 0.005)
 box("PlateStrip", (2.44,0,0.475), (0.03,0.36,0.075), BGLOSS, 0.01)
 box("PlateF", (2.458,0,0.475), (0.018,0.44,0.105), mat("PlateW",(0.85,0.87,0.90), roughness=0.4), 0.006)
 # أنوار ليزر نحيفة زاوية بسطر DRL مضيء
 for _sz in (1,-1):
     box("Headlight", (2.20,_sz*0.60,0.755), (0.24,0.37,0.075), BGLOSS, 0.032, rot=(0,-0.10,_sz*-0.30))
-    box("DRL", (2.30,_sz*0.575,0.768), (0.035,0.27,0.024), LEDM, 0.010, rot=(0,-0.10,_sz*-0.30))
-    box("DRL2", (2.29,_sz*0.585,0.73), (0.03,0.20,0.020), LEDM, 0.008, rot=(0,-0.10,_sz*-0.30))
+    box("DRL", (2.306,_sz*0.575,0.768), (0.035,0.27,0.024), LEDM, 0.010, rot=(0,-0.10,_sz*-0.30))
+    box("DRL2", (2.296,_sz*0.585,0.73), (0.03,0.20,0.020), LEDM, 0.008, rot=(0,-0.10,_sz*-0.30))
     # مآخذ زوايا ضخمة بزعنفة عمودية
     box("CornerIntake", (2.30,_sz*0.68,0.35), (0.17,0.32,0.24), MATT, 0.045, rot=(0,-0.05,_sz*-0.18))
     box("IntakeFin", (2.345,_sz*0.60,0.35), (0.10,0.022,0.20), BGLOSS, 0.006, rot=(0,-0.05,_sz*-0.18))
@@ -341,7 +344,7 @@ box("PlateR", (-2.478,0,0.60), (0.015,0.50,0.115), mat("PlateW",(0.85,0.87,0.90)
 for _sz in (1,-1):
     for _yy in (0.52, 0.68):
         cyl("ExhaustTip", (-2.47,_sz*_yy,0.26), 0.048, 0.13, CHROME, rot=(0,math.pi/2,0), verts=20)
-        cyl("ExhaustHole", (-2.525,_sz*_yy,0.26), 0.038, 0.02, MATT, rot=(0,math.pi/2,0), verts=16)
+        cyl("ExhaustHole", (-2.518,_sz*_yy,0.26), 0.038, 0.02, MATT, rot=(0,math.pi/2,0), verts=16)
 # ذيل مقصوص: شفة Ducktail كاربونية
 box("Ducktail", (-2.33,0,0.885), (0.20,1.28,0.030), CARBON, 0.012, rot=(0,0.10,0))
 # ديفيوزر بزعانف
@@ -367,7 +370,7 @@ for _sz in (1,-1):
     box("MGill", (0.90, _sz*(_gy+0.002), 0.62), (0.17,0.028,0.095), MATT, 0.012)
     box("MGillFin", (0.90, _sz*(_gy+0.012), 0.635), (0.12,0.012,0.022), CHROME, 0.005)
     # ساق مرآة ثانية (بصمة مرايا M)
-    box("MirrorStalk2", (0.68, _sz*0.895, 0.965), (0.045,0.11,0.016), BGLOSS, 0.006)
+    box("MirrorStalk2", (0.64, _sz*0.90, 1.005), (0.05,0.12,0.018), BGLOSS, 0.006)
 # ---------- داخلية مرئية عبر الزجاج ----------
 box("InteriorTub", (-0.10,0,0.72), (2.0,1.02,0.22), LEATH, 0.07)
 box("Dashboard", (0.52,0,0.93), (0.34,1.02,0.12), LEATH, 0.05, rot=(0,-0.22,0))
@@ -394,7 +397,7 @@ def top_line(name, x0, x1, tha, thb):
             row = []
             for th in ((tha, thb) if sgn>0 else (math.pi-thb, math.pi-tha)):
                 yy, zz = profile(s, th)
-                row.append((s[0], yy*1.004, zz))
+                row.append((s[0], _off(s, yy, zz)[0], _off(s, yy, zz)[1]))
             pairs.append(tuple(row))
         ribbon(name, pairs, MATT)
 top_line("HoodLine", 0.98, 2.30, 1.04, 1.12)
@@ -414,7 +417,7 @@ def glass_trim():
                 yy = w*math.copysign(abs(co)**0.70, co)
                 zz = mid+botH*si if si<0 else mid+topH*(si**0.50)
                 if si>=0: yy *= 1-0.44*(si**1.1)
-                row.append((x, yy*1.012, zz))
+                row.append((x, yy*1.014, zz))
             pairs.append(tuple(row))
         ribbon("GlassTrim", pairs, BGLOSS)
 glass_trim()
@@ -431,7 +434,7 @@ def end_seam(name, x_lo, x_hi, zt):
             row = []
             for thh in (th-0.035, th+0.035):
                 yy, zz = profile(s, thh)
-                row.append((s[0], yy*1.004, zz))
+                row.append((s[0], _off(s, yy, zz)[0], _off(s, yy, zz)[1]))
             pairs.append(tuple(row))
         ribbon(name, pairs, MATT)
 end_seam("FrontSeam", 2.02, 2.36, 0.52)
@@ -455,8 +458,18 @@ for _px, _nm in ((-0.52,"BPillar"), (-1.08,"QuarterPillar")):
             row = []
             for dx in (-0.022, 0.022):
                 yy, zz = cabin_pt(_s, th)
-                row.append((_s[0]+dx, yy*1.012, zz))
+                _cm = (_s[2]+_s[3])/2
+                row.append((_s[0]+dx, yy*1.024, _cm+(zz-_cm)*1.024))
             pairs.append(tuple(row))
         ribbon(_nm, pairs, BGLOSS)
+
+# تنظيف QA أخير: دمج نقاط مكررة + إزالة عناصر منحلة
+import bmesh as _bmq
+for _o in list(bpy.data.objects):
+    if _o.type != 'MESH': continue
+    _b = _bmq.new(); _b.from_mesh(_o.data)
+    _bmq.ops.remove_doubles(_b, verts=_b.verts, dist=0.0001)
+    _bmq.ops.dissolve_degenerate(_b, edges=_b.edges, dist=0.0001)
+    _b.to_mesh(_o.data); _b.free()
 
 print("BMW M4 G82 BUILD OK:", len(bpy.data.objects), "objects")

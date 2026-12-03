@@ -83,13 +83,13 @@ def build_wheel(name, W, Rt=0.365, Rr=0.267):
     for gy in (-W*0.22, 0.0, W*0.22):
         parts_tire.append(torus(name+"_Groove", (0, gy, 0), Rt-0.001, 0.0035, DARK, maj=56, mino=6))
     # كتل مداس لا متماثلة على شكل V — صفّان متعاكسان
-    NB = 46
+    NB = 54
     for i in range(NB):
         a = i/NB*2*math.pi
         for sgn, yo in ((-1, -W*0.235), (1, W*0.235)):
             ca, sa = math.cos(a), math.sin(a)
             b = box(name+"_Tread", ( (Rt-0.002)*ca, yo, (Rt-0.002)*sa ),
-                    (0.010, W*0.40, 0.055), RUBBER2, bevel=0.003)
+                    (0.009, W*0.40, 0.047), RUBBER2, bevel=0.003)
             b.rotation_euler = (0, -a, 0)  # توجيه مماسي حول المحور Y
             parts_tire.append(b)
     # حلقات جانبية منقوشة + واقي جنط

@@ -42,6 +42,9 @@ GLASSM = mat("Glass", (0.008,0.016,0.028), metallic=0.4, roughness=0.05, coat=1.
 CHROME = mat("DarkChrome", (0.11,0.13,0.16), metallic=1.0, roughness=0.22)
 LEDM   = mat("LightBlade", (0.85,0.93,1.0), emission=(0.55,0.8,1.0), estr=6.0, roughness=0.2)
 TAILM  = mat("TailBlade", (0.3,0.0,0.02), emission=(1.0,0.04,0.08), estr=5.0, roughness=0.2)
+LEATH  = mat("Leather", (0.006,0.006,0.008), roughness=0.85)
+LEATHT = mat("LeatherTeal", (0.0,0.10,0.09), roughness=0.8)
+SCREENM= mat("Screen", (0.01,0.03,0.08), emission=(0.1,0.3,0.8), estr=0.8, roughness=0.3)
 
 # رقائق معدنية مجهرية في الطلاء
 _nt = PAINT.node_tree
@@ -251,15 +254,19 @@ for _sz in (1,-1):
     # مقبض مدمج Flush
     s, yy, zz = surf_pt(-0.55, -0.42 if _sz>0 else math.pi+0.42)
     box("DoorHandle", (-0.55, _sz*(abs(yy)+0.004), 0.86), (0.17,0.016,0.028), BGLOSS, 0.008)
-    # مرآة على ذراع
-    box("MirrorArm", (0.62, _sz*0.86, 1.00), (0.05,0.10,0.025), BGLOSS, 0.01)
-    box("Mirror", (0.60, _sz*0.95, 1.03), (0.15,0.075,0.085), BGLOSS, 0.028)
+    # مرآة انسيابية على ذراع + سطح عاكس
+    box("MirrorArm", (0.62, _sz*0.87, 1.00), (0.04,0.09,0.02), BGLOSS, 0.008)
+    box("Mirror", (0.58, _sz*0.965, 1.04), (0.17,0.08,0.075), BGLOSS, 0.032)
+    box("MirrorGlass", (0.58, _sz*1.008, 1.04), (0.145,0.010,0.058), CHROME, 0.005)
     # عتبة سفلية داكنة (Light-catcher مقلوب: ظل يخفف الكتلة)
     box("SideSkirt", (-0.05, _sz*0.80, 0.155), (2.05,0.10,0.075), CARBON, 0.025)
 
 # ---------- هوية ضوئية: شفرة أمامية كاملة العرض + شريط خلفي ----------
-box("FrontHousing", (2.315,0,0.665), (0.07,1.00,0.085), BGLOSS, 0.03, rot=(0,-0.10,0))
-box("FrontLightBlade", (2.345,0,0.675), (0.035,0.92,0.030), LEDM, 0.012, rot=(0,-0.10,0))
+box("FrontHousing", (2.315,0,0.665), (0.07,0.72,0.085), BGLOSS, 0.03, rot=(0,-0.10,0))
+box("FrontLightBlade", (2.345,0,0.675), (0.035,0.66,0.030), LEDM, 0.012, rot=(0,-0.10,0))
+for _sz in (1,-1):
+    box("FrontBladeSide", (2.27,_sz*0.52,0.655), (0.030,0.40,0.026), LEDM, 0.011, rot=(0,-0.08,_sz*-0.42))
+    box("FrontHousingSide", (2.25,_sz*0.53,0.648), (0.05,0.44,0.07), BGLOSS, 0.025, rot=(0,-0.08,_sz*-0.42))
 box("FrontIntake", (2.30,0,0.34), (0.09,1.05,0.13), MATT, 0.035, rot=(0,-0.06,0))
 for _sz in (1,-1):
     box("FrontCorner", (2.26,_sz*0.72,0.30), (0.14,0.30,0.10), BGLOSS, 0.03, rot=(0,-0.06,0))
@@ -273,7 +280,60 @@ box("Diffuser", (-2.30,0,0.235), (0.24,1.30,0.13), CARBON, 0.03, rot=(0,0.05,0))
 for _i in range(5):
     box("DiffFin", (-2.33, -0.48+_i*0.24, 0.225), (0.20,0.016,0.11), BGLOSS, 0.005, rot=(0,0.05,0))
 # شعار مفهوم أصلي: قرص معدني أمام/خلف
-cyl("BadgeF", (2.40,0,0.46), 0.04, 0.02, CHROME, rot=(0,math.pi/2,0))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.008, major_segments=28, minor_segments=8, location=(2.402,0,0.47), rotation=(0,math.pi/2,0))
+_bf = bpy.context.active_object; _bf.name = "BadgeF"; set_mat(_bf, CHROME); smooth(_bf)
+cyl("BadgeFCore", (2.40,0,0.47), 0.030, 0.014, mat("BadgeTeal",(0.0,0.30,0.27), metallic=0.3, roughness=0.3, coat=0.8), rot=(0,math.pi/2,0))
 cyl("BadgeR", (-2.425,0,0.68), 0.045, 0.02, CHROME, rot=(0,math.pi/2,0))
+
+# ---------- داخلية مرئية عبر الزجاج ----------
+box("InteriorTub", (-0.10,0,0.72), (2.0,1.02,0.22), LEATH, 0.07)
+box("Dashboard", (0.52,0,1.00), (0.34,1.02,0.15), LEATH, 0.05, rot=(0,-0.22,0))
+box("DashScreen", (0.44,0,1.06), (0.03,0.44,0.25), SCREENM, 0.008, rot=(0,-0.22,0))
+box("DashTrim", (0.47,0,0.97), (0.02,0.95,0.03), CHROME, 0.006, rot=(0,-0.22,0))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.165, minor_radius=0.018, major_segments=32, minor_segments=10, location=(0.32,-0.33,0.99), rotation=(0,math.pi/2-0.30,0))
+_sw = bpy.context.active_object; _sw.name = "SteeringWheel"; set_mat(_sw, LEATH); smooth(_sw)
+box("SteerColumn", (0.44,-0.33,1.00), (0.22,0.05,0.05), LEATH, 0.015, rot=(0,-0.22,0))
+def seat(name, x, sz):
+    box(name+"Base", (x, sz*0.33, 0.80), (0.56,0.50,0.13), LEATH, 0.05)
+    box(name+"Back", (x-0.27, sz*0.33, 0.97), (0.15,0.50,0.44), LEATH, 0.06, rot=(0,-0.24,0))
+    box(name+"Insert", (x-0.185, sz*0.33, 0.98), (0.03,0.34,0.34), LEATHT, 0.012, rot=(0,-0.24,0))
+    box(name+"Head", (x-0.38, sz*0.33, 1.16), (0.13,0.26,0.13), LEATH, 0.05, rot=(0,-0.24,0))
+seat("SeatL", 0.02, -1); seat("SeatR", 0.02, 1)
+box("RearBenchBase", (-1.08,0,0.80), (0.55,0.95,0.13), LEATH, 0.05)
+box("RearBenchBack", (-1.33,0,0.90), (0.15,0.95,0.36), LEATH, 0.06, rot=(0,-0.24,0))
+box("Console", (0.02,0,0.84), (0.70,0.24,0.10), LEATH, 0.04)
+
+# خطوط إغلاق غطاء وصندوق تتبع سطح الجسم العلوي
+def top_line(name, x0, x1, tha, thb):
+    for sgn in (1,-1):
+        pairs = []
+        for s in [q for q in _sampledB if x0 <= q[0] <= x1]:
+            row = []
+            for th in ((tha, thb) if sgn>0 else (math.pi-thb, math.pi-tha)):
+                yy, zz = profile(s, th)
+                row.append((s[0], yy*1.004, zz))
+            pairs.append(tuple(row))
+        ribbon(name, pairs, MATT)
+top_line("HoodLine", 0.98, 2.08, 1.04, 1.12)
+top_line("TrunkLine", -2.28, -1.58, 1.04, 1.12)
+
+# تشذيب كروم على قاعدة الزجاج يتبع المقصورة
+def glass_trim():
+    sampled = cr_sample(CABIN_ST, 50)
+    st = [s for s in sampled if -1.70 <= s[0] <= 0.78]
+    for sgn in (1,-1):
+        pairs = []
+        for s in st:
+            x,w,y0,y1 = s; mid=(y0+y1)/2; topH=y1-mid; botH=mid-y0
+            row = []
+            for th in ((-0.95,-0.80) if sgn>0 else (math.pi+0.80, math.pi+0.95)):
+                co=math.cos(th); si=math.sin(th)
+                yy = w*math.copysign(abs(co)**0.70, co)
+                zz = mid+botH*si if si<0 else mid+topH*(si**0.50)
+                if si>=0: yy *= 1-0.44*(si**1.1)
+                row.append((x, yy*1.012, zz))
+            pairs.append(tuple(row))
+        ribbon("GlassTrim", pairs, CHROME)
+glass_trim()
 
 print("AURORA GT BUILD OK:", len(bpy.data.objects), "objects")

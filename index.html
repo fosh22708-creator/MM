@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BMW M4 Competition — G82</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="loader"><div class="ring"></div><p>BMW M4</p></div>
+<canvas id="scene"></canvas>
+
+<!-- واجهة فارغة: فقط السيارة — زر إعدادات عائم -->
+<button id="openSettings" title="الإعدادات (S)">⚙️</button>
+<div id="hint">اسحب للتدوير • عجلة الفأرة للتقريب</div>
+
+<!-- نافذة الإعدادات -->
+<div id="overlay"></div>
+<aside id="settings" aria-hidden="true">
+  <div class="s-head">
+    <div><strong>⚙️ الإعدادات</strong><small>BMW M4 Competition • G82</small></div>
+    <button id="closeSettings" title="إغلاق (Esc)">✕</button>
+  </div>
+
+  <h3>🎨 لون الهيكل</h3>
+  <div class="swatches">
+    <button class="sw active" data-color="0xd7e021" data-name="Sao Paulo Yellow" style="--c:#d7e021"></button>
+    <button class="sw" data-color="0x0653b6" data-name="Portimao Blue" style="--c:#0653b6"></button>
+    <button class="sw" data-color="0x0a8a4d" data-name="Isle of Man Green" style="--c:#0a8a4d"></button>
+    <button class="sw" data-color="0xc40000" data-name="Melbourne Red" style="--c:#c40000"></button>
+    <button class="sw" data-color="0xf2f2f2" data-name="Frozen White" style="--c:#f2f2f2"></button>
+    <button class="sw" data-color="0x111318" data-name="Black Sapphire" style="--c:#111318"></button>
+    <button class="sw" data-color="0xff6a00" data-name="Fire Orange" style="--c:#ff6a00"></button>
+    <button class="sw" data-color="0x8a8f98" data-name="Brooklyn Grey" style="--c:#8a8f98"></button>
+  </div>
+  <span id="colorName">Sao Paulo Yellow</span>
+
+  <h3>🚗 السيارة</h3>
+  <div class="grid">
+    <button id="btnDoors" class="ctl">🚪 <span>فتح الأبواب</span></button>
+    <button id="btnLights" class="ctl on">💡 <span>الأنوار LED</span></button>
+    <button id="btnSpin" class="ctl on">🔄 <span>تدوير تلقائي</span></button>
+    <button id="btnEngine" class="ctl">🔊 <span>تشغيل المحرك</span></button>
+  </div>
+
+  <h3>🎥 الكاميرا</h3>
+  <div class="grid">
+    <button class="ctl view" data-view="hero">🏁 أمامي ¾</button>
+    <button class="ctl view" data-view="front">واجهة أمامية</button>
+    <button class="ctl view" data-view="side">جانبي (مثل الصورة)</button>
+    <button class="ctl view" data-view="rear">خلفية</button>
+    <button class="ctl view" data-view="wheel">العجلات</button>
+    <button class="ctl view" data-view="top">من الأعلى</button>
+  </div>
+
+  <h3>🌆 الأجواء</h3>
+  <div class="grid three">
+    <button class="ctl env on" data-env="studio">استوديو</button>
+    <button class="ctl env" data-env="night">ليل</button>
+    <button class="ctl env" data-env="sunset">غروب</button>
+  </div>
+
+  <label class="slider">لمعان الطلاء <input id="clearcoat" type="range" min="0" max="100" value="100"></label>
+  <label class="slider">ارتفاع التعليق <input id="suspension" type="range" min="0" max="100" value="45"></label>
+
+  <div class="specs-mini">530 HP • 0-100: 3.5s • 290 km/h • 750 Nm</div>
+</aside>
+
+<div id="toast"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

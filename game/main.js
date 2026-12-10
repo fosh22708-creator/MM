@@ -465,7 +465,155 @@ function buildCar({ color = 0xd83a2e, detailed = true } = {}) {
 }
 
 // ---------------------- سيارة اللاعب ----------------------
-const playerCar = buildCar({ color: 0xc0392b, detailed: true });
+// ---------------------- سيارة اللاعب: BMW M4 G82 ----------------------
+// نموذج مفصّل: شبكة كلية عمودية، كوبيه سريعة، سقف أسود، إطارات 10 أضلاع، مكابح ذهبية
+function buildM4() {
+  const car = new THREE.Group();
+  const chassis = new THREE.Group();
+  car.add(chassis);
+
+  // دهان معدني مع طبقة Clearcoat لامعة (لون Sao Paulo Yellow كما في الصورة)
+  const paint = new THREE.MeshPhysicalMaterial({
+    color: 0xd6de1c, metalness: 0.5, roughness: 0.32,
+    clearcoat: 1, clearcoatRoughness: 0.06,
+  });
+  const black = new THREE.MeshStandardMaterial({ color: 0x121417, metalness: 0.55, roughness: 0.42 });
+  const darkChrome = new THREE.MeshStandardMaterial({ color: 0x1a1c20, metalness: 0.9, roughness: 0.3 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0a0e14, metalness: 0.9, roughness: 0.07 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x12242f, emissive: 0xa8d4ff, emissiveIntensity: 2.4 });
+  const drlMat = new THREE.MeshStandardMaterial({ color: 0xdff0ff, emissive: 0xcfe8ff, emissiveIntensity: 2.8 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x3a0605, emissive: 0xff2020, emissiveIntensity: 1.9 });
+
+  // --- الهيكل: قطعة جانبية منحوتة (صيغة كوبيه: كبوت طويل، سقف مائل، صندوق قصير)
+  const S = new THREE.Shape();
+  S.moveTo(0.12, 0.34);
+  S.lineTo(0.08, 0.80);   // الواجهة الخلفية
+  S.lineTo(0.32, 1.00);   // شفة الصندوق (Ducktail)
+  S.lineTo(1.25, 1.08);   // غطاء الصندوق
+  S.lineTo(2.35, 1.36);   // قمة الزجاج الخلفي
+  S.lineTo(3.05, 1.40);   // السقف
+  S.lineTo(3.62, 1.06);   // قاعدة الزجاج الأمامي
+  S.lineTo(4.32, 0.96);   // الكبوت
+  S.lineTo(4.68, 0.80);   // حافة الكبوت
+  S.lineTo(4.78, 0.52);   // الواجهة الأمامية
+  S.lineTo(4.70, 0.28);   // السبويلر
+  S.lineTo(4.50, 0.20);
+  S.lineTo(0.30, 0.20);
+  S.closePath();
+  const bodyGeo = new THREE.ExtrudeGeometry(S, {
+    depth: 1.76, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 4,
+  });
+  bodyGeo.rotateY(-Math.PI / 2);      // shape.x → +Z (الطول)، العمق → ±X (العرض)
+  bodyGeo.translate(0.88, 0, -2.4);   // توسيط السيارة حول المركز
+  const body = new THREE.Mesh(bodyGeo, paint);
+  chassis.add(body);
+
+  const P = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+    chassis.add(m); return m;
+  };
+
+  // --- الزجاج والسطح
+  P(1.52, 0.035, 0.70, glass, 0, 1.225, 0.95, 0.515);       // الزجاج الأمامي
+  P(1.46, 0.035, 1.22, glass, 0, 1.225, -0.65, -0.235);     // الزجاج الخلفي
+  P(0.035, 0.30, 1.12, glass, 0.925, 1.19, 0.26);           // زجاج جانبي أيمن
+  P(0.035, 0.30, 1.12, glass, -0.925, 1.19, 0.26);          // زجاج جانبي أيسر
+  P(1.56, 0.05, 0.98, black, 0, 1.415, 0.32);               // سقف كربوني أسود
+
+  // --- الشبكة الأمامية العمودية الكبيرة (التوقيع المميز لـ M4)
+  for (const sx of [-1, 1]) {
+    P(0.34, 0.66, 0.11, darkChrome, sx * 0.19, 0.63, 2.36, -0.06); // إطار الكلية
+    for (let i = 0; i < 5; i++) {                                   // القضبان العمودية
+      P(0.030, 0.58, 0.055, black, sx * 0.19 + (i - 2) * 0.062, 0.63, 2.415, -0.06);
+    }
+  }
+  // --- فتحات الهواء السفلية + السبويلر الأمامي
+  P(0.46, 0.26, 0.12, black, 0.62, 0.42, 2.33);
+  P(0.46, 0.26, 0.12, black, -0.62, 0.42, 2.33);
+  P(1.72, 0.05, 0.30, black, 0, 0.215, 2.28);
+
+  // --- المصابيح: هالو أزرق (Laser) + شريط DRL
+  for (const sx of [-1, 1]) {
+    P(0.52, 0.12, 0.11, headMat, sx * 0.60, 0.86, 2.30, 0, sx * -0.10);
+    P(0.44, 0.030, 0.115, drlMat, sx * 0.60, 0.925, 2.315, 0, sx * -0.10);
+  }
+
+  // --- المصابيح الخلفية الحمراء (شكل L)
+  for (const sx of [-1, 1]) {
+    P(0.50, 0.10, 0.09, tailMat, sx * 0.60, 0.88, -2.27);
+    P(0.10, 0.22, 0.09, tailMat, sx * 0.80, 0.78, -2.27);
+  }
+
+  // --- مرايا جانبية، فتحات جانبية، جوانب، ناشر خلفي، عوادم رباعية
+  for (const sx of [-1, 1]) {
+    P(0.17, 0.045, 0.06, black, sx * 1.00, 1.11, 0.70);       // ذراع المرآة
+    P(0.20, 0.09, 0.13, black, sx * 1.10, 1.115, 0.68);       // غطاء المرآة أسود
+    P(0.035, 0.15, 0.30, darkChrome, sx * 0.945, 0.80, 0.62); // فتحة جانبية (خلف العجلة)
+    P(0.10, 0.10, 1.90, black, sx * 0.90, 0.245, -0.05);      // جوانب سفلية
+  }
+  P(1.30, 0.20, 0.28, black, 0, 0.30, -2.26);                 // الناشر الخلفي
+  for (const fx of [-0.3, 0, 0.3]) P(0.05, 0.12, 0.24, black, fx, 0.22, -2.30);
+  for (const sx of [-1, 1]) for (const ex of [0.40, 0.56]) {  // عوادم رباعية
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 10), darkChrome);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(sx * ex, 0.36, -2.34);
+    chassis.add(pipe);
+  }
+  P(1.60, 0.035, 0.26, paint, 0, 1.115, -1.22, -0.12);        // شفة Ducktail
+
+  chassis.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+  // --- العجلات: إطار + جنط 10 أضلاع + قرص مكبح + مكبس ذهبي
+  const tireGeo = new THREE.CylinderGeometry(0.37, 0.37, 0.30, 28);
+  tireGeo.rotateZ(Math.PI / 2);
+  const rimRingGeo = new THREE.CylinderGeometry(0.315, 0.315, 0.26, 28, 1, true);
+  rimRingGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.105, 0.105, 0.27, 16);
+  hubGeo.rotateZ(Math.PI / 2);
+  const spokeGeo = new THREE.BoxGeometry(0.05, 0.30, 0.045);
+  const discGeo = new THREE.CylinderGeometry(0.245, 0.245, 0.03, 24);
+  discGeo.rotateZ(Math.PI / 2);
+  const caliperGeo = new THREE.BoxGeometry(0.06, 0.16, 0.10);
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92, metalness: 0.05 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.95, roughness: 0.32 });
+  const discMat = new THREE.MeshStandardMaterial({ color: 0x8a8f99, metalness: 0.9, roughness: 0.45 });
+  const caliperMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.7, roughness: 0.35 });
+
+  const wheels = [], steerGroups = [];
+  const wheelPos = [
+    [-0.86, 0.37, 1.42, true], [0.86, 0.37, 1.42, true],
+    [-0.86, 0.37, -1.42, false], [0.86, 0.37, -1.42, false],
+  ];
+  for (const [x, y, z, isFront] of wheelPos) {
+    const steer = new THREE.Group();
+    steer.position.set(x, y, z);
+    const spin = new THREE.Group();
+    spin.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimRingGeo, rimMat), new THREE.Mesh(hubGeo, rimMat));
+    for (let i = 0; i < 10; i++) {
+      const th = (i / 10) * Math.PI * 2;
+      const spoke = new THREE.Mesh(spokeGeo, rimMat);
+      spoke.rotation.x = th;
+      spoke.position.set(0, Math.cos(th) * 0.185, Math.sin(th) * 0.185);
+      spin.add(spoke);
+    }
+    const disc = new THREE.Mesh(discGeo, discMat);
+    disc.position.x = x > 0 ? -0.055 : 0.055;
+    spin.add(disc);
+    const caliper = new THREE.Mesh(caliperGeo, caliperMat);  // المكبس ثابت لا يدور
+    caliper.position.set(x > 0 ? -0.055 : 0.055, 0.17, -0.12);
+    steer.add(spin, caliper);
+    spin.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    caliper.castShadow = true;
+    car.add(steer);
+    wheels.push(spin);
+    if (isFront) steerGroups.push(steer);
+  }
+
+  return { group: car, chassis, wheels, steerGroups };
+}
+
+const playerCar = buildM4();
 scene.add(playerCar.group);
 
 const carState = {
@@ -707,7 +855,7 @@ function updatePhysics(dt) {
   s.pitch = lerp(s.pitch, pitchTarget, 1 - Math.exp(-dt * 5));
 
   // تدوير العجلات
-  s.wheelSpin += (s.speed / 0.43) * dt;
+  s.wheelSpin += (s.speed / 0.37) * dt; // نصف قطر إطار M4 = 0.37م
   for (const w of playerCar.wheels) w.rotation.x = -s.wheelSpin;
   for (const g of playerCar.steerGroups) g.rotation.y = s.steerAngle;
 

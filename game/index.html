@@ -12,7 +12,9 @@
   /* ===== شاشة البداية ===== */
   #overlay {
     position: fixed; inset: 0; z-index: 30;
-    background: radial-gradient(ellipse at 50% 30%, rgba(20,40,80,0.92), rgba(5,8,16,0.97));
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(20,40,80,0.82), rgba(5,8,16,0.95)),
+      url('./m4-reference.jpg') center/cover no-repeat;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #fff; text-align: center; transition: opacity .6s ease;
   }
@@ -155,8 +157,8 @@
 </div>
 
 <div id="overlay">
-  <h1>🏎️ محاكي القيادة الواقعي</h1>
-  <p class="sub">عالم ثلاثي الأبعاد مفتوح: طرق، أشجار، مبانٍ، مرور حقيقي، إضاءة وظلال ديناميكية، وفيزياء قيادة مع إحساس السرعة والانحراف — كل هذا يعمل في متصفحك مباشرة.</p>
+  <h1>🏎️ محاكي القيادة الواقعي — BMW M4</h1>
+  <p class="sub">قد BMW M4 G82 الحقيقية داخل عالم ثلاثي الأبعاد مفتوح: طرق، أشجار، مبانٍ، مرور، إضاءة وظلال ديناميكية، وفيزياء قيادة مع إحساس السرعة والانزلاق — كل هذا يعمل في متصفحك مباشرة.</p>
   <button id="startBtn">▶ ابدأ القيادة</button>
   <div class="controls">
     <span><b>W / ↑</b> تسريع</span>

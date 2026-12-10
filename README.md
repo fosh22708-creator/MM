@@ -6,13 +6,20 @@
 
 ## ▶️ التشغيل
 
+### الأسهل: نسخة ملف واحد (بدون تثبيت أو إنترنت)
+نزّل [`game/driving-simulator.html`](game/driving-simulator.html) وافتحه **بنقرة مزدوجة** في أي متصفح — جاهز!
+
+### نسخة المشروع الكاملة
 ```bash
 cd game
 python3 -m http.server 4173
 # ثم افتح: http://localhost:4173
 ```
 
-أو افتح المعاينة المباشرة في بيئة Arena.
+## ⬇️ روابط التنزيل
+
+- **ZIP كامل** (الكود المصدري + نسخة ملف واحد): https://github.com/fosh22708-creator/MM/archive/refs/heads/arena/675f5065-mm.zip
+- **ملف واحد فقط**: https://github.com/fosh22708-creator/MM/blob/arena/675f5065-mm/game/driving-simulator.html (اضغط زر "Download raw file")
 
 ## 🎮 التحكم
 
@@ -44,10 +51,11 @@ python3 -m http.server 4173
 
 ```
 game/
-├── index.html          # الواجهة + HUD + شاشة البداية
-├── main.js             # محرك اللعبة (مشهد، فيزياء، صوت، ذكاء المرور)
+├── index.html               # الواجهة + HUD + شاشة البداية
+├── driving-simulator.html   # 📦 نسخة مدمجة (ملف واحد) — افتحها بنقرة مزدوجة
+├── main.js                  # محرك اللعبة (مشهد، فيزياء، صوت، ذكاء المرور)
 └── vendor/
-    ├── three.module.js # Three.js r187
+    ├── three.module.js      # Three.js r187
     └── three.core.js
 ```
 

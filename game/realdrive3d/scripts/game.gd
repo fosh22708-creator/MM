@@ -114,7 +114,7 @@ func _build_city() -> void:
 
 func _build_car() -> void:
     car = CarScript.new()
-    car.position = Vector3(0, 0.6, 0)
+    car.position = Vector3(0, 0.9, 0)
     add_child(car)
 
 func _build_hud() -> void:

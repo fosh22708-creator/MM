@@ -1,8 +1,8 @@
 extends VehicleBody3D
-## 🏎️ قيادة السيارة: فيزياء حقيقية + موديل Ferrari (358k مضلع) + كاميرا مطاردة
+## 🏎️ قيادة السيارة — فيزياء مستقرة + موديل Ferrari + كاميرا مطاردة آمنة
 
-@export var engine_power: float = 3500.0
-@export var reverse_power: float = 1600.0
+@export var engine_power: float = 2500.0
+@export var reverse_power: float = 1400.0
 @export var brake_power: float = 30.0
 @export var max_steer: float = 0.5
 
@@ -12,7 +12,10 @@ var _model: Node3D
 
 func _ready() -> void:
     mass = 1300.0
+    linear_damp = 0.05
+    angular_damp = 0.4
     _bind_keys()
+    _build_chassis()
     _build_wheels()
     _build_visual()
     _build_camera()
@@ -32,32 +35,46 @@ func _ensure_action(action: StringName, keys: Array) -> void:
         ev.physical_keycode = k
         InputMap.action_add_event(action, ev)
 
+func _build_chassis() -> void:
+    # ⭐ صندوق التصادم — بدونه تختفي السيارة تحت الأرض!
+    var shape := CollisionShape3D.new()
+    var box := BoxShape3D.new()
+    box.size = Vector3(1.9, 0.8, 4.4)
+    shape.shape = box
+    shape.position = Vector3(0, 0.25, 0)
+    add_child(shape)
+
 func _build_wheels() -> void:
     var anchors := {
-        "fl": Vector3(-0.84, 0.0, -1.16),
-        "fr": Vector3(0.83, 0.0, -1.15),
-        "rl": Vector3(-0.82, 0.0, 1.49),
-        "rr": Vector3(0.82, 0.0, 1.5),
+        "fl": Vector3(-0.84, -0.05, -1.16),
+        "fr": Vector3(0.83, -0.05, -1.15),
+        "rl": Vector3(-0.82, -0.05, 1.49),
+        "rr": Vector3(0.82, -0.05, 1.5),
     }
     for key: String in anchors:
         var w := VehicleWheel3D.new()
         w.name = "wheel_" + key
         w.position = anchors[key]
         w.wheel_radius = 0.36
-        w.wheel_rest_length = 0.2
+        w.wheel_rest_length = 0.15
+        w.suspension_stiffness = 3.5
+        w.suspension_max_travel = 0.25
         w.use_as_traction = true
         w.use_as_steering = (key == "fl" or key == "fr")
         add_child(w)
 
 func _build_visual() -> void:
     if ResourceLoader.exists("res://assets/car.glb"):
-        _model = (load("res://assets/car.glb") as PackedScene).instantiate() as Node3D
-        add_child(_model)
-        _model.position = Vector3(0, -0.36, 0)
-        _paint_model()
-        _move_wheels_to_suspension()
-    else:
-        _fallback_car()
+        var ps := load("res://assets/car.glb") as PackedScene
+        if ps != null:
+            _model = ps.instantiate() as Node3D
+        if _model != null:
+            add_child(_model)
+            _model.position = Vector3(0, -0.36, 0)
+            _paint_model()
+            _move_wheels_to_suspension()
+            return
+    _fallback_car()
 
 func _paint_model() -> void:
     for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
@@ -134,7 +151,7 @@ func _build_camera() -> void:
     camera = Camera3D.new()
     camera.top_level = true
     add_child(camera)
-    camera.global_position = global_position + Vector3(0, 2.6, 7.0)
+    camera.global_position = global_position + Vector3(0, 2.8, 7.0)
     camera.fov = 68.0
     camera.current = true
 
@@ -158,8 +175,16 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
     if camera == null:
         return
-    var back := global_transform.basis * Vector3(0, 2.6, 7.0)
-    camera.global_position = camera.global_position.lerp(global_position + back, 5.0 * delta)
-    camera.look_at(global_position + Vector3(0, 1.0, 0), Vector3.UP)
+    # كاميرا مستقرة: تتبع اتجاه الطول فقط (لا تنقلب حتى لو انقلبت السيارة!)
+    var fwd := -global_transform.basis.z
+    fwd.y = 0.0
+    if fwd.length_squared() < 0.01:
+        fwd = Vector3(0, 0, -1)
+    fwd = fwd.normalized()
+    var target := global_position - fwd * 7.0 + Vector3(0, 2.8, 0)
+    camera.global_position = camera.global_position.lerp(target, clampf(5.0 * delta, 0.0, 1.0))
+    var look := global_position + Vector3(0, 1.0, 0) + fwd * 3.0
+    if camera.global_position.distance_to(look) > 0.5:
+        camera.look_at(look, Vector3.UP)
     var target_fov := 68.0 + clampf(speed / 55.0, 0.0, 1.0) * 16.0
     camera.fov = lerpf(camera.fov, target_fov, 4.0 * delta)

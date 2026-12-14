@@ -81,7 +81,7 @@ func _paint_model() -> void:
         var n := String(mi.name)
         var mat := StandardMaterial3D.new()
         if n == "body" or n == "trim":
-            mat.albedo_color = Color("d6de1c")
+            mat.albedo_color = Color8(214, 222, 28)
             mat.metallic = 0.85
             mat.roughness = 0.28
             mat.clearcoat_enabled = true
@@ -140,7 +140,7 @@ func _fallback_car() -> void:
     box.size = Vector3(1.9, 0.7, 4.4)
     body_mesh.mesh = box
     var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color("d6de1c")
+    mat.albedo_color = Color8(214, 222, 28)
     mat.metallic = 0.85
     mat.roughness = 0.3
     body_mesh.set_surface_override_material(0, mat)

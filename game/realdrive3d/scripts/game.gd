@@ -199,6 +199,8 @@ func _on_coin(body: Node3D, coin: Node3D) -> void:
 func _run_timer() -> void:
     while playing and time_left > 0.0:
         await get_tree().create_timer(1.0).timeout
+        if not is_inside_tree():
+            return
         time_left -= 1.0
         if hud_time != null:
             hud_time.text = "⏱ %d" % int(time_left)

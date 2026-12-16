@@ -79,15 +79,16 @@ while True:
             print("\n🤖 [%s] أمر جديد من MM — ينفّذ الآن في بلندر…" % time.strftime("%H:%M:%S"))
             try:
                 res = run_in_blender(code, cid)
+            except Exception as e:
+                print("❌ تعذر الاتصال ببلندر:", e, "— سيحاول مجدداً…")
+            else:
                 if res.get("status") == "ok":
                     print("✅ تم التنفيذ — شاهد بلندر!")
                     if res.get("out", "").strip():
                         print(res["out"][:1500])
                 else:
                     print("❌ خطأ:", res.get("out", "")[:1500])
-            except Exception as e:
-                print("❌ تعذر التنفيذ في بلندر:", e, "— هل شغّلت خلية 1؟")
-            last = cid
+                last = cid
     except Exception as e:
         print("⚠️", e)
     time.sleep(5)

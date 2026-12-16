@@ -271,7 +271,7 @@ for area in bpy.context.screen.areas:
         area.spaces[0].shading.type = "MATERIAL"
         area.spaces[0].region_3d.view_perspective = "CAMERA"
 
-# ---------- 2) تحضير مشهد الفيديو ----------
+# ---------- 2) تحضير مشهد الفيديو (نسخة السرعة القصوى) ----------
 print("🎬 5) تحضير حركة الدوران + الكاميرا…")
 bpy.ops.object.empty_add(location=(0, 0, 0))
 pivot = bpy.context.object
@@ -294,20 +294,31 @@ for o in list(scene.objects):
         o.parent = pivot
         o.matrix_parent_inverse = pivot.matrix_world.inverted()
 
+# فحص GPU متقدم: OptiX ثم CUDA ثم CPU
 use_gpu = False
+gpu_name = "CPU (بطيء)"
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "CUDA"
-    prefs.get_devices()
-    for d in prefs.devices:
-        if d.type == "CUDA":
-            d.use = True
-            use_gpu = True
-except Exception:
-    pass
+    for dt in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = dt
+            prefs.get_devices()
+            found = [d for d in prefs.devices if d.type == dt]
+            if found:
+                for d in prefs.devices:
+                    d.use = (d.type != "CPU")
+                use_gpu = True
+                gpu_name = dt + " " + found[0].name
+                break
+        except Exception as e:
+            print("   ⚠️ %s غير متاح: %s" % (dt, e))
+except Exception as e:
+    print("   ⚠️ اعدادات Cycles:", e)
+print("🖥️ المعالج:", gpu_name)
 
-N = 96 if use_gpu else 36
-print("🖥️ المعالج:", "GPU T4 (CUDA) — سريع!" if use_gpu else "CPU — وضع اقتصادي")
+N = 72 if use_gpu else 30
+RES_X, RES_Y = (960, 540) if use_gpu else (854, 480)
+SAMPLES = 24 if use_gpu else 8
 
 scene.render.fps = 24
 scene.frame_start = 1
@@ -328,16 +339,17 @@ cam.keyframe_insert("location", frame=1)
 cam.location = (-5.35, 4.75, 1.78)
 cam.keyframe_insert("location", frame=N)
 
-scene.render.resolution_x = 1280
-scene.render.resolution_y = 720
+# ⚡ اعدادات السرعة القصوى
+scene.render.use_persistent_data = True      # لا يعيد بناء المشهد كل اطار!
+scene.render.resolution_x = RES_X
+scene.render.resolution_y = RES_Y
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "PNG"
 scene.render.engine = "CYCLES"
 try:
     scene.cycles.device = "GPU" if use_gpu else "CPU"
-    scene.cycles.samples = 48 if use_gpu else 12
-    scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.samples = SAMPLES
+    scene.cycles.use_denoising = False
 except Exception:
     pass
 
@@ -349,13 +361,15 @@ if os.path.isdir(FR_DIR):
     shutil.rmtree(FR_DIR)
 os.makedirs(FR_DIR, exist_ok=True)
 
-print("🎥 6) بدء الرسم — %d اطار (شاهد بلندر وهو يعمل!)" % N)
+print("🎥 6) بدء الرسم السريع — %d اطار…" % N)
 t0 = time.time()
 for f in range(1, N + 1):
     scene.frame_set(f)
     scene.render.filepath = os.path.join(FR_DIR, "f%04d.png" % f)
     bpy.ops.render.render(write_still=True)
-    print("   🎞️ اطار %d/%d" % (f, N), flush=True)
+    el = time.time() - t0
+    eta = el / f * (N - f)
+    print("   🎞️ اطار %d/%d | مضى %.0f ثانية | متبقٍ ~%.0f ثانية" % (f, N, el, eta), flush=True)
 
 # ---------- 4) ترميز MP4 ----------
 print("📦 7) ترميز الفيديو MP4…")
@@ -365,7 +379,7 @@ if os.path.exists(mp4):
 subprocess.run([
     "ffmpeg", "-y", "-framerate", "24",
     "-i", os.path.join(FR_DIR, "f%04d.png"),
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
     "-movflags", "+faststart", mp4,
 ], check=True)
 shutil.rmtree(FR_DIR, ignore_errors=True)

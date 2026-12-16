@@ -192,14 +192,13 @@ for sx in (-1, 1):
         bpy.context.object.data.materials.append(mat_chrome)
         bpy.ops.object.shade_smooth()
 
-for sx in (-1, 1):
-    bpy.ops.object.text_add(location=(sx * 1.012, -0.12, 0.60))
-    txt = bpy.context.object
-    txt.data.body = "MM GT"
-    txt.data.size = 0.17
-    txt.data.extrude = 0.002
-    txt.rotation_euler = (math.pi / 2, 0, sx * math.pi / 2)
-    txt.data.materials.append(mat_white)
+bpy.ops.object.text_add(location=(0, 0.98, 0.80))
+txt = bpy.context.object
+txt.data.body = "MM GT"
+txt.data.size = 0.13
+txt.data.extrude = 0.002
+txt.rotation_euler = (math.radians(28), 0, 0)
+txt.data.materials.append(mat_white)
 
 bpy.ops.object.text_add(location=(0, 1.42, 0.735))
 txt = bpy.context.object
@@ -277,22 +276,39 @@ bpy.ops.object.empty_add(location=(0, 0, 0))
 pivot = bpy.context.object
 pivot.name = "MM_Turntable"
 
+# ربط آمن: نحافظ على الاماكن العالمية تماماً + لا نكسر التسلسل الهرمي للاستيراد
+def attach_to_pivot(o):
+    mw = o.matrix_world.copy()
+    o.parent = pivot
+    o.matrix_parent_inverse = pivot.matrix_world.inverted()
+    o.matrix_world = mw
+
+
 for o in list(scene.objects):
     if o is pivot:
         continue
+    if o.parent is not None:
+        continue          # اترك التسلسل الهرمي للاستيراد كما هو (مهم جداً!)
     if o.type == "CAMERA":
         continue
     if o.type == "EMPTY" and o.name != "AI_Target":
-        o.parent = pivot
-        o.matrix_parent_inverse = pivot.matrix_world.inverted()
+        attach_to_pivot(o)
         continue
     if o.type == "LIGHT" and o.location.z > 0.2:
         continue
     if o.type in ("MESH", "CURVE", "FONT", "LIGHT"):
         if o.type == "MESH" and max(o.dimensions) > 50:
             continue
-        o.parent = pivot
-        o.matrix_parent_inverse = pivot.matrix_world.inverted()
+        attach_to_pivot(o)
+
+# فحص الوضعية: السيارة يجب ان تلامس الارض تقريباً
+zmin = 999.0
+for o in scene.objects:
+    if o.type == "MESH" and max(o.dimensions) < 50:
+        for corner in o.bound_box:
+            wz = (o.matrix_world @ __import__("mathutils").Vector(corner)).z
+            zmin = min(zmin, wz)
+print("📐 اقل ارتفاع للسيارة عن الارض: %.3f (يجب ان يكون قريب من الصفر)" % zmin)
 
 # فحص GPU متقدم: OptiX ثم CUDA ثم CPU
 use_gpu = False
@@ -317,8 +333,8 @@ except Exception as e:
 print("🖥️ المعالج:", gpu_name)
 
 N = 72 if use_gpu else 30
-RES_X, RES_Y = (960, 540) if use_gpu else (854, 480)
-SAMPLES = 24 if use_gpu else 8
+RES_X, RES_Y = (1280, 720) if use_gpu else (960, 540)
+SAMPLES = 64 if use_gpu else 20
 
 scene.render.fps = 24
 scene.frame_start = 1
@@ -349,7 +365,8 @@ scene.render.engine = "CYCLES"
 try:
     scene.cycles.device = "GPU" if use_gpu else "CPU"
     scene.cycles.samples = SAMPLES
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
 except Exception:
     pass
 

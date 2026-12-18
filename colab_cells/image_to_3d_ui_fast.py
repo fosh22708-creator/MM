@@ -138,23 +138,48 @@ def normalize():
         return False
 
 
+def has_valid_st():
+    for w in ("model.fp16.safetensors", "model.safetensors"):
+        p = os.path.join(DIT, w)
+        if os.path.exists(p) and st_has_model(p):
+            return True
+    return False
+
+
+def clean_bad_weights():
+    if not os.path.isdir(DIT):
+        return
+    for f in list(os.listdir(DIT)):
+        p = os.path.join(DIT, f)
+        if f in WEIGHT_NAMES and os.path.isfile(p) and not st_has_model(p):
+            os.remove(p)
+
+
 def ensure_model():
-    if os.path.isdir(BASE) and normalize():
+    if os.path.isdir(BASE) and normalize() and has_valid_st():
         return "local"
+    clean_bad_weights()
+    try:
+        mark("اكمال اي ملفات ناقصة/تالفة من HF…")
+        from huggingface_hub import snapshot_download
+        snapshot_download("tencent/Hunyuan3D-2mini", local_dir=BASE)
+        if normalize() and has_valid_st():
+            return "hf"
+    except Exception as e:
+        mark("HF تعثر: %s" % str(e)[:120])
     # جرّب الدرايف ثم HF
     mtar = os.path.join(CACHE, "model.tar")
     if os.path.exists(mtar):
         try:
             mark("استعادة النموذج من الدرايف…")
             tarfile.open(mtar).extractall("/content")
-            if normalize():
+            clean_bad_weights()
+            normalize()
+            if has_valid_st():
                 return "drive"
         except Exception:
             pass
-    mark("تنزيل النموذج من HF (~8GB — دقائق)…")
-    from huggingface_hub import snapshot_download
-    snapshot_download("tencent/Hunyuan3D-2mini", local_dir=BASE)
-    return "hf" if normalize() else "FAIL"
+    return "FAIL"
 
 
 src = ensure_model()

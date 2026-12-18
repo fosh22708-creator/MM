@@ -66,28 +66,29 @@ def st_has_model(path):
 
 
 def normalize():
+    """يختار ثنائي (config + اوزان) من نفس المجلد فقط — يفضّل مجلدات dit"""
     import yaml
-    good_cfg = None
-    weights = []
+    best = None
     for root, dirs, files in os.walk(BASE):
-        for f in files:
-            if f in WEIGHT_NAMES:
-                weights.append(os.path.join(root, f))
-        if "config.yaml" in files:
-            p = os.path.join(root, "config.yaml")
-            try:
-                c = yaml.safe_load(open(p))
-                if isinstance(c, dict) and "model" in c and "vae" in c:
-                    if good_cfg is None:
-                        good_cfg = p
-                    if any(os.path.dirname(w) == root for w in weights):
-                        good_cfg = p
-            except Exception:
-                pass
-    if good_cfg is None:
+        if "config.yaml" not in files:
+            continue
+        cfgp = os.path.join(root, "config.yaml")
+        try:
+            c = yaml.safe_load(open(cfgp))
+        except Exception:
+            continue
+        if not (isinstance(c, dict) and "model" in c and "vae" in c):
+            continue
+        ws = [os.path.join(root, f) for f in files
+              if f in WEIGHT_NAMES and st_has_model(os.path.join(root, f))]
+        score = (3 if ws else 0) + (1 if "dit" in root.lower() else 0)
+        if best is None or score > best[0]:
+            best = (score, cfgp, ws)
+    if best is None:
         return False
-    cfg_dir = os.path.dirname(good_cfg)
-    cands = [w for w in weights if os.path.dirname(w) == cfg_dir] or weights
+    good_cfg, ws = best[1], best[2]
+    cands = ws if ws else [os.path.join(dp, f) for dp, dn, fn in os.walk(BASE)
+                           for f in fn if f in WEIGHT_NAMES]
     good_w = None
 
     def w_rank(w):
@@ -181,8 +182,9 @@ for f in sorted(os.listdir(DIT)):
         print("   📄 %s (%.2f GB)" % (f, os.path.getsize(p) / 1e9))
 
 kw = {}
-for name, k in (("model.fp16.ckpt", dict(use_safetensors=False, variant="fp16")),
+for name, k in (("model.fp16.safetensors", {}),
                 ("model.safetensors", dict(variant=None)),
+                ("model.fp16.ckpt", dict(use_safetensors=False, variant="fp16")),
                 ("model.ckpt", dict(use_safetensors=False, variant=None))):
     p = os.path.join(DIT, name)
     if os.path.exists(p) and st_has_model(p):

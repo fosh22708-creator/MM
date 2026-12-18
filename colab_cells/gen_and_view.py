@@ -89,7 +89,11 @@ def normalize():
     cfg_dir = os.path.dirname(good_cfg)
     cands = [w for w in weights if os.path.dirname(w) == cfg_dir] or weights
     good_w = None
-    for w in sorted(cands, key=os.path.getsize, reverse=True):
+
+    def w_rank(w):
+        return (1 if (w.endswith(".safetensors") and st_has_model(w)) else 0, os.path.getsize(w))
+
+    for w in sorted(cands, key=w_rank, reverse=True):
         if st_has_model(w):
             good_w = w
             break
@@ -191,7 +195,9 @@ r = subprocess.run([sys.executable, "-c", conv_code, BASE, json.dumps(kw), "/con
                    capture_output=True, text=True)
 print(r.stdout[-1500:])
 if r.returncode != 0:
-    print(r.stderr[-2000:])
+    err = r.stderr or ""
+    print("─── سجل الخطأ الكامل ───")
+    print(err[:3000] if len(err) < 6000 else err[:3000] + "\n...\n" + err[-3000:])
     raise SystemExit("❌ فشل التوليد — انسخ الخطأ اعلاه")
 
 glbs = sorted(glob.glob("/content/mm_out/MM3D_*.glb"))
@@ -200,8 +206,7 @@ assert glbs, "❌ ما انتج شي"
 # ========== 6) تحميل لجهازك + نسخة للدرايف ==========
 for g in glbs:
     shutil.copy(g, "/content/drive/MyDrive/" + os.path.basename(g))
-    colab_files.download(g)
-mark("✅ النماذج نزلت لجهازك! + محفوظة بالدرايف ✅")
+mark("✅ النماذج جاهزة! (نسخة احتياطية بالدرايف — والتحميل من العارض متى ما بغيت!)")
 
 # ========== 7) العارض التفاعلي — نفس الملف بالضبط (بدون نقصان او زياده!) ==========
 MODEL = glbs[-1]
@@ -230,7 +235,7 @@ open("/content/mm_viewer/index.html", "w").write(r'''<!doctype html>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
 </script></head><body>
-<div id="info">🖐️ اسحب للتدوير • مرّر/قرص للتكبير</div>
+<div id="info">🖐️ اسحب للتدوير • مرّر/قرص للتكبير &nbsp; <a href="model.glb" download="MM3D_model.glb" style="color:#58e6ff;font-weight:800;text-decoration:none">📥 تحميل GLB</a></div>
 <div id="load">⏳ تحميل النموذج…</div>
 <script type="module">
 import * as THREE from 'three';
@@ -277,5 +282,6 @@ time.sleep(2)
 from google.colab import output
 output.serve_kernel_port_as_iframe(8090, height=700)
 print("👆 عارضك التفاعلي اعلاه — نفس الملف بالضبط (بدون نقصان او زياده)!")
-print("🖐️ اسحب لتدوير النموذج • مرّر/قرص للتكبير")
+print("🖐️ اسحب للتدوير • مرّر/قرص للتكبير")
+print("📥 التحميل بيدك: اضغط «تحميل GLB» فوق العارض متى ما بغيت!")
 print("💡 لعرضه مرة ثانية: شغّل خلية العارض فقط")

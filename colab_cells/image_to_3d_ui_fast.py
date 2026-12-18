@@ -95,7 +95,11 @@ def normalize():
     # اختيار ملف الاوزان الصحيح: الاولى من مجلد الconfig، ثم اكبر ملف صحيحة
     cands = [w for w in weights if os.path.dirname(w) == cfg_dir] or weights
     good_w = None
-    for w in sorted(cands, key=os.path.getsize, reverse=True):
+
+    def w_rank(w):
+        return (1 if (w.endswith(".safetensors") and st_has_model(w)) else 0, os.path.getsize(w))
+
+    for w in sorted(cands, key=w_rank, reverse=True):
         if st_has_model(w):
             good_w = w
             break
@@ -158,8 +162,9 @@ assert src != "FAIL", "❌ النموذج غير جاهز — امسح مجلد 
 mark("النموذج جاهز ومصحح ✅ (مصدره: %s)" % src)
 
 kw = {}
-for name, k in (("model.fp16.ckpt", dict(use_safetensors=False, variant="fp16")),
+for name, k in (("model.fp16.safetensors", {}),
                 ("model.safetensors", dict(variant=None)),
+                ("model.fp16.ckpt", dict(use_safetensors=False, variant="fp16")),
                 ("model.ckpt", dict(use_safetensors=False, variant=None))):
     p = os.path.join(DIT, name)
     if os.path.exists(p) and st_has_model(p):

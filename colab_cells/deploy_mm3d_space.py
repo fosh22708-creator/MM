@@ -6,7 +6,7 @@ import os, subprocess, zipfile
 from google.colab import userdata
 token = userdata.get("HF_TOKEN")
 if not token:
-    raise RuntimeError("⚠️ ضع التوكن في Colab Secrets باسم HF_TOKEN — من huggingface.co/settings/tokens (نوع Read مجاني)")
+    raise RuntimeError("⚠️ ضع التوكن في Colab Secrets باسم HF_TOKEN — من huggingface.co/settings/tokens (النوع Write — مجاني)")
 os.environ["HF_TOKEN"] = token
 
 print("⏬ جلب ملفات الموقع من مستودعنا…")

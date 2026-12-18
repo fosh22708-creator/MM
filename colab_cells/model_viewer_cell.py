@@ -3,7 +3,7 @@ import os, glob, io, struct, json as js, subprocess, socket, time, re
 
 # ---------- 1) ايجاد النموذج (نفس الملف بالضبط) ----------
 MODEL = None
-cands = sorted(glob.glob("/content/MM3D_*.glb") + glob.glob("/content/mm_model.glb"))
+cands = sorted(glob.glob("/content/mm_out/MM3D_*.glb") + glob.glob("/content/MM3D_*.glb") + glob.glob("/content/mm_model.glb"))
 if cands:
     MODEL = cands[-1]
     print("✅ النموذج موجود محلياً (نفس الملف):", MODEL)

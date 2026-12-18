@@ -13,10 +13,18 @@ BASE = "/content/hunyuan3d-2mini"
 DIT = os.path.join(BASE, "hunyuan3d-dit-v2-0")
 WEIGHT_NAMES = ("model.fp16.safetensors", "model.fp16.ckpt", "model.safetensors", "model.ckpt")
 
-# ========== 1) قوقل درايف ==========
+# ========== 1) قوقل درايف + فحص GPU ==========
 from google.colab import drive
 drive.mount("/content/drive")
 mark("قوقل درايف جاهز")
+
+import torch
+if torch.cuda.is_available():
+    mark("🎮 GPU جاهز: %s ✅" % torch.cuda.get_device_name(0))
+else:
+    print("⚠️⚠️ لا يوجد GPU — التحويل سيكون بطيئاً جداً!")
+    print("👉 الحل: القائمة ≡ ← Runtime (تشغيل) ← Change runtime type ← اختر T4 GPU ← Save")
+    print("   ثم اعد تشغيل الخلية!")
 
 # ========== 2) الحزم (يتخطاها لو مثبتة في نفس الجلسة!) ==========
 PKGS = ["transformers<5", "diffusers<0.36", "pymeshlab", "omegaconf", "trimesh",

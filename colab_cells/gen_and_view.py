@@ -129,27 +129,56 @@ def normalize():
         return False
 
 
+def has_valid_st():
+    for w in ("model.fp16.safetensors", "model.safetensors"):
+        p = os.path.join(DIT, w)
+        if os.path.exists(p) and st_has_model(p):
+            return True
+    return False
+
+
+def clean_bad_weights():
+    if not os.path.isdir(DIT):
+        return
+    for f in list(os.listdir(DIT)):
+        p = os.path.join(DIT, f)
+        if f in WEIGHT_NAMES and os.path.isfile(p) and not st_has_model(p):
+            os.remove(p)
+
+
 def ensure_model():
-    if os.path.isdir(BASE) and normalize():
+    if os.path.isdir(BASE) and normalize() and has_valid_st():
         return "local"
+    clean_bad_weights()
+    try:
+        mark("اكمال اي ملفات ناقصة/تالفة من HF…")
+        from huggingface_hub import snapshot_download
+        snapshot_download("tencent/Hunyuan3D-2mini", local_dir=BASE)
+        if normalize() and has_valid_st():
+            return "hf"
+    except Exception as e:
+        mark("HF تعثر: %s" % str(e)[:120])
     mtar = os.path.join(CACHE, "model.tar")
     if os.path.exists(mtar):
         try:
             mark("استعادة النموذج من الدرايف…")
             tarfile.open(mtar).extractall("/content")
-            if normalize():
+            clean_bad_weights()
+            normalize()
+            if has_valid_st():
                 return "drive"
         except Exception:
             pass
-    mark("تنزيل النموذج من HF (~8GB — دقائق)…")
-    from huggingface_hub import snapshot_download
-    snapshot_download("tencent/Hunyuan3D-2mini", local_dir=BASE)
-    return "hf" if normalize() else "FAIL"
+    return "FAIL"
 
 
 src = ensure_model()
-assert src != "FAIL", "❌ النموذج غير جاهز — شغّل خلية التجهيز!"
+assert src != "FAIL", "❌ النموذج غير جاهز — امسح /content/hunyuan3d-2mini وشغّل الخلية مرة ثانية!"
 mark("النموذج جاهز ومصحح ✅ (مصدره: %s)" % src)
+for f in sorted(os.listdir(DIT)):
+    p = os.path.join(DIT, f)
+    if os.path.isfile(p):
+        print("   📄 %s (%.2f GB)" % (f, os.path.getsize(p) / 1e9))
 
 kw = {}
 for name, k in (("model.fp16.ckpt", dict(use_safetensors=False, variant="fp16")),
@@ -195,6 +224,8 @@ r = subprocess.run([sys.executable, "-c", conv_code, BASE, json.dumps(kw), "/con
                    capture_output=True, text=True)
 print(r.stdout[-1500:])
 if r.returncode != 0:
+    if r.returncode < 0:
+        print("💥 العملية انهارت (إشارة %d) — غالباً نقص ذاكرة او ملف اوزان تالف" % (-r.returncode))
     err = r.stderr or ""
     print("─── سجل الخطأ الكامل ───")
     print(err[:3000] if len(err) < 6000 else err[:3000] + "\n...\n" + err[-3000:])

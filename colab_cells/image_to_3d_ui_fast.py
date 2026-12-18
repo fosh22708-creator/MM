@@ -1,4 +1,4 @@
-# @title ⚡ واجهة MM-3D السريعة v2 — الواجهة تظهر فوراً! (النموذج يحمّل خلف الكواليس)
+# @title ⚡ واجهة MM-3D السريعة v3 — اصلاح ذاتي للنموذج + واجهة فورية!
 import os, sys, subprocess, glob, time, re, json, tarfile
 
 T0 = time.time()
@@ -11,6 +11,7 @@ def mark(msg):
 CACHE = "/content/drive/MyDrive/MM3D_cache"
 BASE = "/content/hunyuan3d-2mini"
 DIT = os.path.join(BASE, "hunyuan3d-dit-v2-0")
+WEIGHT_NAMES = ("model.fp16.safetensors", "model.fp16.ckpt", "model.safetensors", "model.ckpt")
 
 # ========== 1) قوقل درايف ==========
 from google.colab import drive
@@ -33,7 +34,7 @@ def imports_ok():
 
 
 if imports_ok():
-    mark("الحزم مثبتة مسبقاً — تخطي! ✅")
+    mark("الحزم مثبتة مسبقاً ✅")
 else:
     wheels = os.path.join(CACHE, "wheels.tar")
     if os.path.exists(wheels):
@@ -52,49 +53,78 @@ else:
         mark("الحزم مثبتة ✅")
 
 
-# ========== 3) النموذج (تنزيل سريع من HF اولاً — كولاب سريع!) ==========
-def find_cfg():
-    if not os.path.isdir(BASE):
-        return None
+# ========== 3) النموذج — اصلاح ذكي: يتحقق من محتوى config.yaml! ==========
+def normalize():
+    """يجد الـ config الصحيح (يحتوي model+vae) ويجمعه مع الاوزان في hunyuan3d-dit-v2-0"""
+    import yaml
+    good_cfg = None
+    weights = []
     for root, dirs, files in os.walk(BASE):
+        for f in files:
+            if f in WEIGHT_NAMES:
+                weights.append(os.path.join(root, f))
         if "config.yaml" in files:
-            return root
-    return None
-
-
-def arrange(cfg):
-    if cfg == BASE:
-        os.makedirs(DIT, exist_ok=True)
-        for f in os.listdir(BASE):
-            if f in ("hunyuan3d-dit-v2-0",):
-                continue
-            s, d = os.path.join(BASE, f), os.path.join(DIT, f)
-            if os.path.isfile(s) and not os.path.exists(d):
-                os.rename(s, d)
-    elif cfg and os.path.realpath(cfg) != os.path.realpath(DIT):
+            p = os.path.join(root, "config.yaml")
+            try:
+                c = yaml.safe_load(open(p))
+                if isinstance(c, dict) and "model" in c and "vae" in c:
+                    if good_cfg is None:
+                        good_cfg = p
+                    if any(os.path.dirname(w) == root for w in weights):
+                        good_cfg = p  # الافضل: مجلد فيه config صحيح + اوزان
+            except Exception:
+                pass
+    if good_cfg is None:
+        return False
+    target_cfg = os.path.join(DIT, "config.yaml")
+    if os.path.realpath(good_cfg) != os.path.realpath(target_cfg):
         if os.path.islink(DIT):
             os.remove(DIT)
-        if not os.path.exists(DIT):
-            os.symlink(cfg, DIT)
-
-
-cfg = find_cfg()
-if cfg:
-    mark("النموذج موجود مسبقاً ✅")
-else:
+        if not os.path.isdir(DIT):
+            os.makedirs(DIT)
+        if os.path.exists(target_cfg):
+            os.remove(target_cfg)
+        os.rename(good_cfg, target_cfg)
+    # ضم الاوزان المتناثرة
+    for w in weights:
+        d = os.path.join(DIT, os.path.basename(w))
+        if not os.path.exists(d):
+            try:
+                os.rename(w, d)
+            except Exception:
+                pass
+    # تحقق نهائي
+    import yaml
     try:
-        from huggingface_hub import snapshot_download
-        mark("تنزيل النموذج من HF (~8GB — كولاب سريع، دقائق)…")
-        snapshot_download("tencent/Hunyuan3D-2mini", local_dir=BASE)
-        arrange(find_cfg())
-        mark("النموذج نزل من HF ✅")
-    except Exception as e:
-        mark("HF تعثر — جلب النسخة من الدرايف…")
-        tarfile.open(os.path.join(CACHE, "model.tar")).extractall("/content")
-        arrange(find_cfg())
-        mark("النموذج مستعاد من الدرايف ✅")
+        c = yaml.safe_load(open(target_cfg))
+        return isinstance(c, dict) and "model" in c and "vae" in c and any(
+            os.path.exists(os.path.join(DIT, w)) for w in WEIGHT_NAMES)
+    except Exception:
+        return False
 
-assert os.path.exists(os.path.join(DIT, "config.yaml")), "❌ النموذج غير جاهز — شغّل خلية التجهيز!"
+
+def ensure_model():
+    if os.path.isdir(BASE) and normalize():
+        return "local"
+    # جرّب الدرايف ثم HF
+    mtar = os.path.join(CACHE, "model.tar")
+    if os.path.exists(mtar):
+        try:
+            mark("استعادة النموذج من الدرايف…")
+            tarfile.open(mtar).extractall("/content")
+            if normalize():
+                return "drive"
+        except Exception:
+            pass
+    mark("تنزيل النموذج من HF (~8GB — دقائق)…")
+    from huggingface_hub import snapshot_download
+    snapshot_download("tencent/Hunyuan3D-2mini", local_dir=BASE)
+    return "hf" if normalize() else "FAIL"
+
+
+src = ensure_model()
+assert src != "FAIL", "❌ النموذج غير جاهز — امسح مجلد /content/hunyuan3d-2mini وشغّل خلية التجهيز!"
+mark("النموذج جاهز ومصحح ✅ (مصدره: %s)" % src)
 
 kw = {}
 if os.path.exists(os.path.join(DIT, "model.fp16.ckpt")):
@@ -193,7 +223,7 @@ for i in range(150):
     except Exception:
         pass
 if ready:
-    mark("✅ الواجهة جاهزة وظهرت! (النموذج يكمل بالخلفية)")
+    mark("✅ الواجهة جاهزة وظهرت!")
 else:
     print("⚠️ الواجهة ما استجابت — اخر السجل:")
     print(open("/content/mm_ui.log").read()[-1500:])
@@ -201,4 +231,4 @@ else:
 # ========== 5) العرض داخل كولاب مباشرة ==========
 from google.colab import output
 output.serve_kernel_port_as_iframe(8091, height=720)
-print("👆 الواجهة اعلاه! ارفع صورتك واضغط تحويل — اضغط على اخر السجل «⏱️» لمعرفة وين الوقت يروح")
+print("👆 الواجهة اعلاه! ارفع صورتك واضغط تحويل 🚀")

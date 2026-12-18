@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏎️ محاكي القيادة الواقعي</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0e14; font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+  #scene { position: fixed; inset: 0; display: block; }
+
+  /* ===== شاشة البداية ===== */
+  #overlay {
+    position: fixed; inset: 0; z-index: 30;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(20,40,80,0.82), rgba(5,8,16,0.95)),
+      url('./m4-reference.jpg') center/cover no-repeat;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; text-align: center; transition: opacity .6s ease;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 {
+    font-size: clamp(28px, 6vw, 58px); font-weight: 800;
+    background: linear-gradient(180deg, #fff, #8fc1ff);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  #overlay p.sub { font-size: clamp(14px, 2.5vw, 20px); color: #b7c9e6; margin-bottom: 28px; max-width: 640px; line-height: 1.9; }
+  #startBtn {
+    font-size: clamp(18px, 3vw, 26px); font-weight: 700; cursor: pointer;
+    padding: 16px 52px; border-radius: 999px; border: none; color: #06121f;
+    background: linear-gradient(180deg, #ffd76a, #f5a623);
+    box-shadow: 0 10px 34px rgba(245,166,35,.45); transition: transform .15s ease;
+  }
+  #startBtn:hover { transform: scale(1.05); }
+  .controls {
+    margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: center;
+    max-width: 720px; direction: rtl;
+  }
+  .controls span {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+    padding: 8px 16px; border-radius: 12px; font-size: 14px; color: #dce8fb;
+  }
+  .controls b { color: #ffd76a; font-family: monospace; font-size: 15px; }
+
+  /* ===== لوحة القيادة HUD ===== */
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  .panel {
+    position: absolute; background: rgba(10, 18, 30, .55); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 18px; color: #eaf2ff;
+    padding: 14px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  }
+  #speedPanel { left: 22px; bottom: 22px; width: 178px; text-align: center; }
+  #gauge {
+    position: relative; width: 150px; height: 150px; margin: 0 auto;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(12,20,34,.9) 58%, transparent 59%),
+      conic-gradient(from 220deg, #2ecc71 0deg, #f1c40f 120deg, #e74c3c 220deg, rgba(255,255,255,.10) 220deg 280deg, transparent 280deg);
+  }
+  #needle {
+    position: absolute; left: 50%; top: 50%; width: 4px; height: 58px;
+    background: linear-gradient(180deg, #ff6b57, #ffd76a); border-radius: 4px;
+    transform-origin: 50% 100%; transform: translate(-50%, -100%) rotate(-130deg);
+    box-shadow: 0 0 12px rgba(255,120,80,.8);
+  }
+  #speedVal {
+    position: absolute; left: 50%; top: 56%; transform: translateX(-50%);
+    font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px;
+  }
+  #speedUnit { position: absolute; left: 50%; top: 82%; transform: translateX(-50%); font-size: 12px; color: #9db4d4; }
+  #gearBox { margin-top: 10px; font-size: 13px; color: #9db4d4; }
+  #gearBox b { color: #ffd76a; font-size: 17px; }
+
+  #infoPanel { right: 22px; top: 22px; min-width: 190px; }
+  .row { display: flex; justify-content: space-between; gap: 18px; font-size: 14px; padding: 4px 0; }
+  .row .lbl { color: #9db4d4; }
+  .row .val { font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; }
+
+  #hintPanel {
+    right: 22px; bottom: 22px; max-width: 320px; font-size: 12.5px; line-height: 2; color: #c4d4ec;
+  }
+  #hintPanel b { color: #ffd76a; font-family: monospace; background: rgba(255,255,255,.10); padding: 1px 8px; border-radius: 6px; }
+
+  #camLabel {
+    position: absolute; left: 50%; top: 20px; transform: translateX(-50%);
+    background: rgba(10,18,30,.55); border: 1px solid rgba(255,255,255,.12);
+    padding: 8px 22px; border-radius: 999px; font-size: 14px; color: #eaf2ff; opacity: 0; transition: opacity .3s;
+  }
+  #camLabel.show { opacity: 1; }
+
+  #muteBtn {
+    position: absolute; left: 22px; top: 22px; pointer-events: auto; cursor: pointer;
+    width: 48px; height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(10,18,30,.55); color: #fff; font-size: 21px;
+  }
+  #fps {
+    position: absolute; left: 82px; top: 30px; font-size: 12px; color: #7f95b5;
+    background: rgba(10,18,30,.45); padding: 6px 12px; border-radius: 10px;
+  }
+
+  /* أزرار اللمس للهواتف */
+  #touchControls { position: absolute; inset: 0; display: none; }
+  .tbtn {
+    position: absolute; width: 84px; height: 84px; border-radius: 50%;
+    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25);
+    color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center;
+    pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #tLeft  { right: 22px; bottom: 130px; }
+  #tRight { right: 122px; bottom: 130px; }
+  #tGas   { left: 130px; bottom: 150px; background: rgba(46,204,113,.30); }
+  #tBrake { left: 30px; bottom: 150px; background: rgba(231,76,60,.30); }
+  @media (pointer: coarse) {
+    #touchControls { display: block; }
+    #hintPanel { display: none; }
+    #speedPanel { left: 50%; transform: translateX(-50%); bottom: 16px; width: 150px; padding: 8px 12px; }
+    #gauge { width: 110px; height: 110px; }
+    #needle { height: 42px; }
+    #speedVal { font-size: 26px; top: 52%; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div id="hud">
+  <div id="camLabel">🎥 كاميرا المطاردة</div>
+  <button id="muteBtn" title="كتم الصوت">🔊</button>
+  <div id="fps">FPS: --</div>
+
+  <div class="panel" id="speedPanel">
+    <div id="gauge"><div id="needle"></div><div id="speedVal">0</div><div id="speedUnit">كم / ساعة</div></div>
+    <div id="gearBox">الترس: <b id="gearVal">N</b></div>
+  </div>
+
+  <div class="panel" id="infoPanel">
+    <div class="row"><span class="lbl">⏱️ المسافة</span><span class="val" id="distVal">0.00 كم</span></div>
+    <div class="row"><span class="lbl">⏱️ الزمن</span><span class="val" id="timeVal">00:00</span></div>
+    <div class="row"><span class="lbl">🛣️ الطريق</span><span class="val" id="roadVal">على الإسفلت</span></div>
+    <div class="row"><span class="lbl">🌍 اللعبة</span><span class="val">واقعية 3D</span></div>
+  </div>
+
+  <div class="panel" id="hintPanel">
+    <b>W / ↑</b> تسريع &nbsp;•&nbsp; <b>S / ↓</b> فرملة / رجوع<br>
+    <b>A D / ← →</b> التوجيه &nbsp;•&nbsp; <b>Space</b> فرملة يد (انزلاق)<br>
+    <b>C</b> تبديل الكاميرا &nbsp;•&nbsp; <b>M</b> كتم الصوت &nbsp;•&nbsp; <b>R</b> إعادة السيارة
+  </div>
+
+  <div id="touchControls">
+    <div class="tbtn" id="tLeft">◀</div>
+    <div class="tbtn" id="tRight">▶</div>
+    <div class="tbtn" id="tGas">▲</div>
+    <div class="tbtn" id="tBrake">▼</div>
+  </div>
+</div>
+
+<div id="overlay">
+  <h1>🏎️ محاكي القيادة الواقعي — BMW M4</h1>
+  <p class="sub">قد BMW M4 G82 الحقيقية داخل عالم ثلاثي الأبعاد مفتوح: طرق، أشجار، مبانٍ، مرور، إضاءة وظلال ديناميكية، وفيزياء قيادة مع إحساس السرعة والانزلاق — كل هذا يعمل في متصفحك مباشرة.</p>
+  <button id="startBtn">▶ ابدأ القيادة</button>
+  <div class="controls">
+    <span><b>W / ↑</b> تسريع</span>
+    <span><b>S / ↓</b> فرملة</span>
+    <span><b>A / D</b> توجيه</span>
+    <span><b>Space</b> فرملة يد</span>
+    <span><b>C</b> كاميرا</span>
+    <span><b>M</b> صوت</span>
+    <span><b>R</b> إعادة</span>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

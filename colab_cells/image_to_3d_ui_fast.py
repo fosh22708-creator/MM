@@ -53,9 +53,24 @@ else:
         mark("الحزم مثبتة ✅")
 
 
-# ========== 3) النموذج — اصلاح ذكي: يتحقق من محتوى config.yaml! ==========
+# ========== 3) النموذج — اصلاح ذكي v2: يتحقق من config.yaml ومن محتوى الاوزان! ==========
+def st_has_model(path):
+    """فحص سريع لملف safetensors: هل يحتوي مفاتيح model.*؟ (بدون تحميل!)"""
+    if not path.endswith(".safetensors"):
+        return os.path.getsize(path) > 1_000_000_000  # ckpt: حجم فقط
+    try:
+        import json as _json
+        with open(path, "rb") as f:
+            n = int.from_bytes(f.read(8), "little")
+            hdr = _json.loads(f.read(n))
+        keys = [k for k in hdr.keys() if k != "__metadata__"]
+        return any(k.startswith("model.") for k in keys)
+    except Exception:
+        return os.path.getsize(path) > 1_000_000_000
+
+
 def normalize():
-    """يجد الـ config الصحيح (يحتوي model+vae) ويجمعه مع الاوزان في hunyuan3d-dit-v2-0"""
+    """يجد config الصحيح (model+vae) + ملف الاوزان الصحيح (يحتوي model.*) ويركّب hunyuan3d-dit-v2-0"""
     import yaml
     good_cfg = None
     weights = []
@@ -71,11 +86,24 @@ def normalize():
                     if good_cfg is None:
                         good_cfg = p
                     if any(os.path.dirname(w) == root for w in weights):
-                        good_cfg = p  # الافضل: مجلد فيه config صحيح + اوزان
+                        good_cfg = p
             except Exception:
                 pass
     if good_cfg is None:
         return False
+    cfg_dir = os.path.dirname(good_cfg)
+    # اختيار ملف الاوزان الصحيح: الاولى من مجلد الconfig، ثم اكبر ملف صحيحة
+    cands = [w for w in weights if os.path.dirname(w) == cfg_dir] or weights
+    good_w = None
+    for w in sorted(cands, key=os.path.getsize, reverse=True):
+        if st_has_model(w):
+            good_w = w
+            break
+    if good_w is None:
+        good_w = max(cands, key=os.path.getsize) if cands else None
+    if good_w is None:
+        return False
+    # بناء DIT
     target_cfg = os.path.join(DIT, "config.yaml")
     if os.path.realpath(good_cfg) != os.path.realpath(target_cfg):
         if os.path.islink(DIT):
@@ -85,20 +113,23 @@ def normalize():
         if os.path.exists(target_cfg):
             os.remove(target_cfg)
         os.rename(good_cfg, target_cfg)
-    # ضم الاوزان المتناثرة
-    for w in weights:
-        d = os.path.join(DIT, os.path.basename(w))
-        if not os.path.exists(d):
-            try:
-                os.rename(w, d)
-            except Exception:
-                pass
+    target_w = os.path.join(DIT, os.path.basename(good_w))
+    if os.path.realpath(good_w) != os.path.realpath(target_w):
+        if os.path.exists(target_w) and not st_has_model(target_w):
+            os.remove(target_w)  # ملف خاطئ (vae) كان جالس مكانه!
+        if not os.path.exists(target_w):
+            os.rename(good_w, target_w)
+    # تنظيف اي ملفات اوزان خاطئة داخل DIT
+    for f in os.listdir(DIT):
+        p = os.path.join(DIT, f)
+        if f in WEIGHT_NAMES and f != os.path.basename(target_w) and os.path.isfile(p) and not st_has_model(p):
+            os.remove(p)
     # تحقق نهائي
-    import yaml
     try:
+        import yaml
         c = yaml.safe_load(open(target_cfg))
-        return isinstance(c, dict) and "model" in c and "vae" in c and any(
-            os.path.exists(os.path.join(DIT, w)) for w in WEIGHT_NAMES)
+        return (isinstance(c, dict) and "model" in c and "vae" in c
+                and os.path.exists(target_w) and st_has_model(target_w))
     except Exception:
         return False
 
@@ -127,12 +158,13 @@ assert src != "FAIL", "❌ النموذج غير جاهز — امسح مجلد 
 mark("النموذج جاهز ومصحح ✅ (مصدره: %s)" % src)
 
 kw = {}
-if os.path.exists(os.path.join(DIT, "model.fp16.ckpt")):
-    kw = dict(use_safetensors=False, variant="fp16")
-elif os.path.exists(os.path.join(DIT, "model.safetensors")):
-    kw = dict(variant=None)
-elif os.path.exists(os.path.join(DIT, "model.ckpt")):
-    kw = dict(use_safetensors=False, variant=None)
+for name, k in (("model.fp16.ckpt", dict(use_safetensors=False, variant="fp16")),
+                ("model.safetensors", dict(variant=None)),
+                ("model.ckpt", dict(use_safetensors=False, variant=None))):
+    p = os.path.join(DIT, name)
+    if os.path.exists(p) and st_has_model(p):
+        kw = k
+        break
 
 # ========== 4) الواجهة تظهر فوراً — والنموذج يحمّل خلف الكواليس! ==========
 app_code = '''

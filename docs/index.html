@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📸→3D موقع MM — حوّل صورتك الى نموذج ثلاثي الابعاد</title>
+<meta name="description" content="حوّل صورك الى نماذج ثلاثية الابعاد عاليه المضلعات مجاناً — بدون كولاب!">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--acc:#58e6ff;--acc2:#7c5cff;--txt:#e8eef5;--dim:#9fb0c0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+.hero{background:linear-gradient(135deg,#0d1117 0%,#1a2440 50%,#251745 100%);padding:42px 18px 30px;text-align:center}
+.hero h1{font-size:clamp(26px,6vw,44px);background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--dim);margin-top:12px;font-size:clamp(15px,3.5vw,19px);line-height:1.9}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.badge{background:rgba(88,230,255,.12);color:var(--acc);border:1px solid rgba(88,230,255,.3);padding:7px 14px;border-radius:20px;font-size:13px}
+.wrap{max-width:920px;margin:0 auto;padding:22px 16px}
+h2{font-size:clamp(19px,4.5vw,26px);margin:26px 0 14px;color:var(--acc)}
+.card{background:var(--card);border:1px solid #26303d;border-radius:16px;padding:20px;margin:16px 0}
+.frame-\boxed{position:relative;border-radius:16px;overflow:hidden;border:2px solid var(--acc);background:#000}
+.frame-box iframe{width:100%;height:640px;border:0;display:block}
+.note{background:rgba(124,92,255,.1);border-right:4px solid var(--acc2);padding:13px 16px;border-radius:10px;margin:14px 0;font-size:14.5px;line-height:2}
+.steps{display:grid;gap:12px}
+.step{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid #26303d;border-radius:13px;padding:15px}
+.num{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#06121c;width:32px;height:32px;min-width:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800}
+.step b{color:#fff}.step p{color:var(--dim);font-size:14px;line-height:1.9;margin-top:3px}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;margin:14px 0}
+.btn{display:block;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#06121c;text-decoration:none;text-align:center;padding:14px;border-radius:12px;font-weight:800;font-size:15px}
+.btn.alt{background:var(--card);color:var(--acc);border:1.5px solid var(--acc)}
+.tip{display:flex;gap:10px;align-items:flex-start;padding:11px 3px;font-size:14.5px;color:var(--dim);line-height:1.9}
+.foot{text-align:center;color:#5b6b7c;padding:30px 15px 40px;font-size:13px;line-height:2}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>📸 → 🧊 موقع MM ثلاثي الابعاد</h1>
+  <p>حوّل صورتك الى نموذج ثلاثي الابعاد عالي المضلعات — <b style="color:#fff">مجاناً وبدون كولاب</b><br>يُفتح من الهاتف في اي وقت!</p>
+  <div class="badges">
+    <span class="badge">🆓 مجاني</span>
+    <span class="badge">📱 يعمل على الهاتف</span>
+    <span class="badge">🧠 Hunyuan3D AI</span>
+    <span class="badge">📥 تحميل GLB</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <h2>🚀 المحوّل المباشر (الان!)</h2>
+  <div class="note">
+    ⚡ <b>للسرعة القصوى:</b> المساحة ادناه مجانية وقد تنتظر بالطابور دقائق وقت الذروة — لو استعجلت استعمل <b>Meshy</b> اسفل الصفحة (30 ثانية بحساب قوقل)! ونصيحة: سجّل دخول (Sign in) داخل النافذة = اولوية اعلى.
+  </div>
+  <div class="frame-box">
+    <iframe src="https://tencent-hunyuan3d-2-1.hf.space" loading="lazy" allow="camera; microphone" title="محوّل الصور الى 3D"></iframe>
+  </div>
+  <div class="btns">
+    <a class="btn alt" href="https://huggingface.co/spaces/tencent/Hunyuan3D-2.1" target="_blank">↗️ افتح المحوّل في نافذة كبيرة</a>
+  </div>
+
+  <div class="note">
+    ⚡ <b>كيف تستعمله:</b> اضغط على مربع رفع الصورة داخل النافذة اعلاه ← اختر صورتك ← اضغط <b>Generate</b> ← بعد دقيقة احصل على نموذجك ← حمّله بملف GLB!
+  </div>
+
+  <h2>📷 نصيحة لصورة مثالية</h2>
+  <div class="card">
+    <div class="tip">✅ <span><b>شيء واحد فقط</b> في الصورة (شخص او غرض)</span></div>
+    <div class="tip">✅ <span>صوّره من <b>زاوية 3/4</b> (مو مسطحة من الامام)</span></div>
+    <div class="tip">✅ <span><b>خلفية بسيطة</b> — افضل نتيجة</span></div>
+    <div class="tip">❌ <span>صور الانمي/الكرتون المسطحة = نتيجة ضعيفة</span></div>
+  </div>
+
+  <h2>🔁 بدائل مجانية (بحساب قوقل فقط)</h2>
+  <div class="btns">
+    <a class="btn" href="https://www.meshy.ai" target="_blank">🧊 Meshy.ai</a>
+    <a class="btn alt" href="https://www.tripo3d.ai" target="_blank">🧊 Tripo3D</a>
+    <a class="btn alt" href="https://hyper3d.ai" target="_blank">🧊 Rodin</a>
+    <a class="btn alt" href="https://lumalabs.ai/genie" target="_blank">🧊 Luma Genie</a>
+  </div>
+  <div class="note">
+    💡 هذه المواقع تعطيك تحويلات مجانية يومية/شهرية وتسجّل دخولك <b>بحساب قوقل</b> — بدون اي توكن!
+  </div>
+
+  <h2>⚙️ موقعك الخاص (MM-3D) — لاحقاً</h2>
+  <div class="note">
+    🔑 عندك خلية جاهزة في كولاب تنشر موقعك الخاص باسمك (Hunyuan3D كامل) — تحتاج فقط حساب HuggingFace مجاني (سجّل بحساب قوقل!) ثم <b>توكن Write</b> من: Settings ← Access Tokens.<br>
+    اسألني في المحادثة "انشر MM-3D" واعطيك الخلية!
+  </div>
+
+</div>
+
+<div class="foot">
+  موقع MM ثلاثي الابعاد — مصنوع لك بمحرك Hunyuan3D 🤖<br>
+  <a href="../game/driving-simulator.html" style="color:#58e6ff;text-decoration:none">🎮 جرّب ايضاً: لعبة محاكي القيادة!</a><br>
+  MM GT Studio · 2026
+</div>
+
+</body>
+</html>

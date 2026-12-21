@@ -9,7 +9,7 @@ import math
 import os
 from mathutils import Vector
 
-OUT = "/content/mm_ai_out"
+OUT = os.environ.get("MM_OUT", "/content/mm_ai_out")
 os.makedirs(OUT, exist_ok=True)
 VIDEO = os.path.join(OUT, "neymar_run.mp4")
 GLB_OUT = os.path.join(OUT, "neymar_rigged_run.glb")
@@ -236,10 +236,6 @@ scene.cycles.samples = 28
 scene.cycles.use_denoising = True
 scene.render.resolution_x = 1280
 scene.render.resolution_y = 720
-scene.render.image_settings.file_format = "FFMPEG"
-scene.render.ffmpeg.format = "MPEG4"
-scene.render.ffmpeg.codec = "H264"
-scene.render.filepath = VIDEO
 
 try:
     scene.cycles.device = "GPU"
@@ -258,8 +254,22 @@ try:
 except Exception:
     print("🖥️ CPU mode")
 
-print("🎬 ارسم120 اطار...")
-bpy.ops.render.render(animation=True)
+if os.environ.get("MM_PREVIEW"):
+    # وضع المعاينة: صور ثابتة سريعة بدل الفيديو
+    scene.cycles.samples = 16
+    scene.render.image_settings.file_format = "PNG"
+    for f in (1, 18, 28, 38):
+        scene.frame_set(f)
+        scene.render.filepath = os.path.join(OUT, "preview_%02d.png" % f)
+        bpy.ops.render.render(write_still=True)
+        print("MM_PREVIEW|", scene.render.filepath)
+else:
+    scene.render.image_settings.file_format = "FFMPEG"
+    scene.render.ffmpeg.format = "MPEG4"
+    scene.render.ffmpeg.codec = "H264"
+    scene.render.filepath = VIDEO
+    print("🎬 ارسم120 اطار...")
+    bpy.ops.render.render(animation=True)
 
 # ---------- تصدير النموذج المرقّم ----------
 try:

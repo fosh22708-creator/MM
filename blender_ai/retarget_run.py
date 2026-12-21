@@ -255,21 +255,64 @@ for bname in B:
 C = Matrix.Rotation(math.pi / 2, 3, "X")
 Cinv = C.inverted()
 
+# ---- محاذاة المحاور: اتجاه عظمة CMU (T-pose) مقابل عظمتنا (A-pose) ----
+# المحور الخاطئ هنا = سبب التواء الايدي/القدمين!
+child_off = {}
+for nm, j in joints.items():
+    p = j.get("parent")
+    if p and p in joints:
+        child_off.setdefault(p, []).append(Vector(j["offset"]))
+
+Gq = {}
+for bname, jname in MAP.items():
+    offs = [o for o in child_off.get(jname, []) if o.length > 0.01]
+    raw = offs[0] if offs else Vector(joints[jname]["offset"])
+    a = (C @ raw)
+    if a.length < 0.01:
+        a = C @ Vector((0.0, 1.0, 0.0))
+    a = a.normalized()
+    b = (rest_world[bname].to_3x3() @ Vector((0, 1, 0))).normalized()
+    c = a.cross(b)
+    d = max(-1.0, min(1.0, a.dot(b)))
+    if d < -0.999999:
+        q = Quaternion(a.orthogonal().normalized(), math.pi)
+    else:
+        q = Quaternion((1.0 + d, c.x, c.y, c.z)); q.normalize()
+    Gq[bname] = q.to_matrix()
+print("🧭 المحاذاة جاهزة")
+
 root_pos0 = C @ fk_pos[0].get("Hips", Vector((0, 0, 0)))
 STEP = 4          # كل4 اطارات (120fps → 30fps)
 KEY_FRAMES = list(range(0, len(frames), STEP))
+IDENT = Quaternion((1.0, 0.0, 0.0, 0.0))
 for fidx in KEY_FRAMES:
-    lrot = loc_rot[fidx]
     wpos = fk_pos[fidx]
+    # الاهداف العالمية لكل عظمة: G·ΔR·G⁻¹ ·Rw (تتبع اتجاه صحيح + محاذاة)
+    T = {}
     for bname, jname in MAP.items():
-        if jname not in lrot:
+        if jname not in fk_rot[fidx]:
+            continue
+        Rw = rest_world[bname].to_3x3()
+        G = Gq[bname]
+        dR = C @ Matrix(fk_rot[fidx][jname]) @ Cinv
+        T[bname] = G @ dR @ G.inverted() @ Rw
+    # الاهداف ← دورانات محلية دقيقة (سلسلة الابوين مضمونة)
+    for bname, jname in MAP.items():
+        if bname not in T:
             continue
         pb = arm.pose.bones[bname]
         pb.rotation_mode = "QUATERNION"
-        # نسخ الدوران المحلي بالمرافقة مع اطار العظمة المرجعي (مكافئ رياضيا لصيغة العالم)
-        R_loc = C @ Matrix(lrot[jname]) @ Cinv
-        Rw = rest_world[bname].to_3x3()
-        pb.rotation_quaternion = (Rw.inverted() @ R_loc @ Rw).to_quaternion()
+        restW_j = rest_world[bname].to_3x3()
+        par = pb.parent
+        if par and par.name in T:
+            rel_rest = rest_world[par.name].to_3x3().inverted() @ restW_j
+            Mpose = (T[par.name] @ rel_rest).inverted() @ T[bname]
+        else:
+            Mpose = restW_j.inverted() @ T[bname]
+        q = Mpose.to_quaternion()
+        if bname.startswith("hand"):
+            q = q.slerp(IDENT, 0.7)   # تخفيف المعصم: يد مسترخية بدل الالتواء
+        pb.rotation_quaternion = q
         pb.keyframe_insert("rotation_quaternion", frame=int(fidx / STEP) + 1)
     # جذر: ركض بالمكان (نلغي الانزلاق الامامي) + ارتداد حقيقي
     hips_pb = arm.pose.bones["hips"]

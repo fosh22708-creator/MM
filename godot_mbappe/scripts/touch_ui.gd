@@ -7,11 +7,15 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v15"
+const SWIPE_RADIUS: float = 150.0
+const VERSION_BADGE := "PES v16"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
 var _joy_center: Vector2 = Vector2.ZERO
+var _swipe_id: int = -1
+var _swipe_start: Vector2 = Vector2.ZERO
+var _swipe_vec: Vector2 = Vector2.ZERO
 
 var _ui: float = 1.0
 var _tex_base: Texture2D
@@ -73,21 +77,34 @@ func _draw() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# Floating joystick: touching ANYWHERE (left or right) spawns
-			# the base under your thumb and gives full control.
-			if _joy_id == -1:
-				_joy_id = event.index
-				_joy_center = event.position
+			if event.position.x < size.x * 0.5:
+				# LEFT half: FIXED PES joystick (base stays in place).
+				if _joy_id == -1:
+					_joy_id = event.index
+					_update_joy(event.position)
+			else:
+				# RIGHT half: swipe steering (drag = screen direction).
+				if _swipe_id == -1:
+					_swipe_id = event.index
+					_swipe_start = event.position
+					_swipe_vec = Vector2.ZERO
+		else:
+			if event.index == _joy_id:
+				_joy_id = -1
 				_joy_vec = Vector2.ZERO
+				_set_move_actions(_swipe_vec if _swipe_id != -1 else Vector2.ZERO)
 				queue_redraw()
-		elif event.index == _joy_id:
-			_joy_id = -1
-			_joy_vec = Vector2.ZERO
-			_set_move_actions(Vector2.ZERO)
-			_update_layout()  # base returns to the PES idle spot
-			queue_redraw()
-	elif event is InputEventScreenDrag and event.index == _joy_id:
-		_update_joy(event.position)
+			elif event.index == _swipe_id:
+				_swipe_id = -1
+				_swipe_vec = Vector2.ZERO
+				_set_move_actions(_joy_vec if _joy_id != -1 else Vector2.ZERO)
+	elif event is InputEventScreenDrag:
+		if event.index == _joy_id:
+			_update_joy(event.position)
+		elif event.index == _swipe_id:
+			_swipe_vec = ((event.position - _swipe_start) \
+					/ (SWIPE_RADIUS * _ui)).limit_length(1.0)
+			_set_move_actions(_swipe_vec)
 
 
 func _update_joy(pos: Vector2) -> void:

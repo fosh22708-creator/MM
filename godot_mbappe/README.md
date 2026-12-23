@@ -64,3 +64,8 @@ to this project through GitHub (no Colab, no tokens):
 - **Snapshot** saves a screenshot (`ai_snap.png`) to Pictures/Downloads —
   send it back in the chat so the agent can SEE and refine.
 - Commands apply automatically within seconds ("Apply now" forces it).
+
+## 🏟️ Real Stadium (v18)
+The project now includes `models/stadium_029_day.glb` — a full day stadium
+at REAL scale (105x68 m pitch, stands, sky dome, goals, flags). The player
+spawns at the centre spot. The stadium model is used AS-IS (no scaling).

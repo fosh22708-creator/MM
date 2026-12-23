@@ -1,10 +1,11 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/touch_ui.gd" id="4"]
 [ext_resource type="PackedScene" path="res://models/player_110718_mbappe.glb" id="5"]
+[ext_resource type="PackedScene" path="res://models/stadium_029_day.glb" id="6"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.22, 0.45, 0.85, 1)
@@ -57,7 +58,7 @@ size = Vector3(160, 0.4, 160)
 size = Vector3(1, 4, 92)
 
 [sub_resource type="BoxShape3D" id="wall_z_shape"]
-size = Vector3(92, 4, 1)
+size = Vector3(120, 4, 1)
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.38
@@ -75,6 +76,8 @@ light_energy = 1.25
 shadow_enabled = true
 directional_shadow_max_distance = 90.0
 
+[node name="Stadium" parent="." instance=ExtResource("6")]
+
 [node name="Field" type="Node3D" parent="."]
 
 [node name="Ground" type="StaticBody3D" parent="Field"]
@@ -84,11 +87,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
 shape = SubResource("ground_shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Field/Ground"]
+visible = false
 transform = Transform3D(160, 0, 0, 0, 0.4, 0, 0, 0, 160, 0, -0.2, 0)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("grass")
 
 [node name="Lines" type="Node3D" parent="Field"]
+visible = false
 
 [node name="Halfway" type="MeshInstance3D" parent="Field/Lines"]
 transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 0, 0.015, 0)
@@ -121,6 +126,7 @@ mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("white")
 
 [node name="GoalA" type="Node3D" parent="Field"]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -45)
 
 [node name="PostL" type="MeshInstance3D" parent="Field/GoalA"]
@@ -139,6 +145,7 @@ mesh = SubResource("post_cyl")
 surface_material_override/0 = SubResource("post_white")
 
 [node name="GoalB" type="Node3D" parent="Field"]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 45)
 
 [node name="PostL" type="MeshInstance3D" parent="Field/GoalB"]
@@ -157,6 +164,7 @@ mesh = SubResource("post_cyl")
 surface_material_override/0 = SubResource("post_white")
 
 [node name="Stands" type="Node3D" parent="Field"]
+visible = false
 
 [node name="StandN" type="MeshInstance3D" parent="Field/Stands"]
 transform = Transform3D(120, 0, 0, 0, 14, 0, 0, 0, 12, 0, 7, -62)
@@ -184,28 +192,28 @@ surface_material_override/0 = SubResource("grey")
 collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallN"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -46)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -40)
 shape = SubResource("wall_z_shape")
 
 [node name="WallS" type="StaticBody3D" parent="Field/Walls"]
 collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallS"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 46)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 40)
 shape = SubResource("wall_z_shape")
 
 [node name="WallW" type="StaticBody3D" parent="Field/Walls"]
 collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallW"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58, 2, 0)
 shape = SubResource("wall_x_shape")
 
 [node name="WallE" type="StaticBody3D" parent="Field/Walls"]
 collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallE"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58, 2, 0)
 shape = SubResource("wall_x_shape")
 
 [node name="Player" type="CharacterBody3D" parent="."]

@@ -52,7 +52,10 @@ func _run_smoke_test() -> void:
 	if cam is Node3D:
 		var dist: float = cam.global_position.distance_to(player.global_position)
 		var h: float = cam.global_position.y - player.global_position.y
-		print("[SMOKE] camera distance=%.2f m (expect ~6), height=%.2f m (expect >1.5)" % [dist, h])
+		var look: Vector3 = -cam.global_transform.basis.z
+		var chest: Vector3 = player.global_position + Vector3(0, 1.35, 0)
+		var aim_deg: float = rad_to_deg(look.angle_to(chest - cam.global_position))
+		print("[SMOKE] cam dist=%.2f h=%.2f aim-off=%.1f deg (expect <10)" % [dist, h, aim_deg])
 	var anim := player.get_node_or_null("ModelPivot")
 	if anim != null and player.has_method("_find_anim_player"):
 		var ap: AnimationPlayer = player._find_anim_player(anim)

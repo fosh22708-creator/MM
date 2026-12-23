@@ -1,37 +1,43 @@
 extends Node3D
-## Professional PES-style chase camera: always behind the player,
-## fixed height and distance, smooth auto-follow. No manual controls.
-## The spring arm only collides with walls (layer 4) so the ground
-## can never squash the camera into the player (the "first person" bug).
+## Professional PES/Konami chase camera: always behind the player.
+## Placement is spring-arm based; AIM is forced with look_at() at the
+## player's chest every frame — so the player is ALWAYS in frame.
+## The spring arm collides with walls (layer 4) only, never the ground.
 
-@export var follow_height: float = 1.3
+@export var follow_height: float = 1.4
 @export var follow_speed: float = 6.0
-@export var camera_distance: float = 6.2
+@export var camera_distance: float = 5.6
 @export var camera_pitch: float = -0.30
 @export var align_speed: float = 3.2
+@export var aim_height: float = 1.35
 
-var orbit_yaw: float = PI
+var orbit_yaw: float = 0.0
 
 @onready var spring: SpringArm3D = $SpringArm
+@onready var cam: Camera3D = $SpringArm/Camera
 
 
 func _ready() -> void:
 	add_to_group("camera_rig")
-	$SpringArm/Camera.add_to_group("game_camera")
+	cam.add_to_group("game_camera")
 	spring.spring_length = camera_distance
 	spring.margin = 0.3
-	spring.collision_mask = 4  # walls only — never the ground
+	spring.collision_mask = 4  # walls only — the ground can never squash the camera
 
 
 func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player")
-	if player is Node3D:
-		var target_pos: Vector3 = player.global_position + Vector3(0.0, follow_height, 0.0)
-		global_position = global_position.lerp(target_pos, 1.0 - exp(-follow_speed * delta))
-		# Always settle behind the player's facing direction (PES chase cam).
-		var model_pivot: Node3D = player.get_node_or_null("ModelPivot")
-		if model_pivot != null:
-			var behind: float = model_pivot.rotation.y + PI
-			orbit_yaw = lerp_angle(orbit_yaw, behind, 1.0 - exp(-align_speed * delta))
+	if not (player is Node3D):
+		return
+	var target_pos: Vector3 = player.global_position + Vector3(0.0, follow_height, 0.0)
+	global_position = global_position.lerp(target_pos, 1.0 - exp(-follow_speed * delta))
+	# Settle behind the player's facing (PES chase behaviour).
+	var model_pivot: Node3D = player.get_node_or_null("ModelPivot")
+	if model_pivot != null:
+		# Camera sits on the -Z side of the model; matching the model yaw
+		# puts it exactly behind. (+PI here reverses it — the orbit bug!)
+		orbit_yaw = lerp_angle(orbit_yaw, model_pivot.rotation.y, 1.0 - exp(-align_speed * delta))
 	rotation.y = orbit_yaw
 	spring.rotation = Vector3(camera_pitch, PI, 0.0)
+	# Deterministic aim: the player is ALWAYS in the middle of the frame.
+	cam.look_at(player.global_position + Vector3(0.0, aim_height, 0.0), Vector3.UP)

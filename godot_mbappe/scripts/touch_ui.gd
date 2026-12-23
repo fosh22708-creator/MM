@@ -1,12 +1,13 @@
 extends Control
 ## PES/Konami-style touch UI: ONE fixed joystick zone on the left side.
 ## No buttons. Analog speed: light push = jog, full push = sprint.
-## Touching anywhere on the left half controls the stick (PES behaviour).
+## FLOATING joystick: touch anywhere (left OR right) - the base spawns under
+## your thumb. Full-screen control, perfect for right-handed play.
 
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v14"
+const VERSION_BADGE := "PES v15"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
@@ -72,13 +73,18 @@ func _draw() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if _joy_id == -1 and event.position.x < size.x * 0.5:
+			# Floating joystick: touching ANYWHERE (left or right) spawns
+			# the base under your thumb and gives full control.
+			if _joy_id == -1:
 				_joy_id = event.index
-				_update_joy(event.position)
+				_joy_center = event.position
+				_joy_vec = Vector2.ZERO
+				queue_redraw()
 		elif event.index == _joy_id:
 			_joy_id = -1
 			_joy_vec = Vector2.ZERO
 			_set_move_actions(Vector2.ZERO)
+			_update_layout()  # base returns to the PES idle spot
 			queue_redraw()
 	elif event is InputEventScreenDrag and event.index == _joy_id:
 		_update_joy(event.position)

@@ -6,18 +6,35 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v10"
+const VERSION_BADGE := "PES v11"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
 var _joy_center: Vector2 = Vector2.ZERO
 
 var _ui: float = 1.0
+var _tex_base: Texture2D
+var _tex_knob: Texture2D
 
 
 func _ready() -> void:
+	_tex_base = _load_png("res://textures/joy_base.png")
+	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
+
+
+func set_textures(base: Texture2D, knob: Texture2D) -> void:
+	_tex_base = base
+	_tex_knob = knob
+	queue_redraw()
+
+
+func _load_png(path: String) -> Texture2D:
+	var img := Image.new()
+	if img.load(ProjectSettings.globalize_path(path)) != OK:
+		return null
+	return ImageTexture.create_from_image(img)
 
 
 func _update_layout() -> void:
@@ -33,14 +50,23 @@ func _draw() -> void:
 			Color(1.0, 1.0, 1.0, 0.85))
 	var r := JOY_RADIUS * _ui
 	var k := KNOB_RADIUS * _ui
-	# --- PES-style base: dark donut + white ring + faint inner guide ---
-	draw_circle(_joy_center, r, Color(0.05, 0.06, 0.09, 0.30))
-	draw_arc(_joy_center, r, 0.0, TAU, 72, Color(1.0, 1.0, 1.0, 0.38), 3.0)
-	draw_arc(_joy_center, r * 0.62, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.14), 2.0)
-	# --- PES-style knob: soft solid disc + crisp white rim ---
 	var knob_pos := _joy_center + _joy_vec * (r - k)
-	draw_circle(knob_pos, k, Color(1.0, 1.0, 1.0, 0.50))
-	draw_arc(knob_pos, k, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.95), 2.5)
+	# --- AI-generated PES-style joystick textures (with fallback) ---
+	if _tex_base != null:
+		draw_texture_rect(_tex_base,
+				Rect2(_joy_center - Vector2(r, r), Vector2(r, r) * 2.0),
+				false, Color(1.0, 1.0, 1.0, 0.85))
+	else:
+		draw_circle(_joy_center, r, Color(0.05, 0.06, 0.09, 0.30))
+		draw_arc(_joy_center, r, 0.0, TAU, 72, Color(1.0, 1.0, 1.0, 0.38), 3.0)
+		draw_arc(_joy_center, r * 0.62, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.14), 2.0)
+	if _tex_knob != null:
+		draw_texture_rect(_tex_knob,
+				Rect2(knob_pos - Vector2(k, k), Vector2(k, k) * 2.0),
+				false, Color(1.0, 1.0, 1.0, 0.62))
+	else:
+		draw_circle(knob_pos, k, Color(1.0, 1.0, 1.0, 0.50))
+		draw_arc(knob_pos, k, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.95), 2.5)
 
 
 func _input(event: InputEvent) -> void:

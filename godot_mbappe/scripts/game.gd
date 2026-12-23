@@ -36,7 +36,7 @@ func _light_up() -> void:
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
-		sun.light_energy = 1.5
+		sun.light_energy = 0.55  # dim: light lives INSIDE the pitch
 		sun.light_color = Color(1.0, 0.97, 0.9)
 		sun.shadow_enabled = true
 		sun.shadow_blur = 2.0
@@ -47,9 +47,9 @@ func _light_up() -> void:
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_exposure = 1.12
 		env.glow_enabled = true
-		env.glow_intensity = 0.9
+		env.glow_intensity = 1.1
 		env.glow_bloom = 0.08
-		env.ambient_light_energy = 0.9
+		env.ambient_light_energy = 0.45  # darker stands
 		env.ambient_light_color = Color(0.75, 0.82, 0.95)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Four stadium floodlights (no shadows = cheap on mobile).
@@ -58,10 +58,10 @@ func _light_up() -> void:
 		fl.name = "Floodlights"
 		add_child(fl)
 		var corners: Array = [
-			Vector3(-60.0, 40.0, -48.0),
-			Vector3(60.0, 40.0, -48.0),
-			Vector3(-60.0, 40.0, 48.0),
-			Vector3(60.0, 40.0, 48.0),
+			Vector3(-48.0, 36.0, -40.0),
+			Vector3(48.0, 36.0, -40.0),
+			Vector3(-48.0, 36.0, 40.0),
+			Vector3(48.0, 36.0, 40.0),
 		]
 		for i: int in range(4):
 			var spot := SpotLight3D.new()
@@ -69,10 +69,10 @@ func _light_up() -> void:
 			fl.add_child(spot)
 			spot.position = corners[i]
 			spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
-			spot.light_energy = 2.5
+			spot.light_energy = 5.0  # pitch-focused beams
 			spot.light_color = Color(1.0, 0.98, 0.92)
-			spot.spot_range = 150.0
-			spot.spot_angle = 60.0
+			spot.spot_range = 115.0
+			spot.spot_angle = 42.0  # narrow: hits the pitch, not the stands
 			spot.spot_attenuation = 0.6
 			spot.shadow_enabled = false
 	print("[Visuals] stadium lighting + graphics applied")

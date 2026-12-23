@@ -42,7 +42,7 @@ func _light_up() -> void:
 		sun.shadow_enabled = true
 		sun.light_angular_distance = 0.0  # PCSS off = fast standard shadows
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 40.0
+		sun.directional_shadow_max_distance = 70.0
 		sun.shadow_normal_bias = 1.5
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
@@ -55,6 +55,7 @@ func _light_up() -> void:
 		env.glow_bloom = 0.1  # gentle warm bloom
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.fog_enabled = false  # crystal-clear view to the horizon
 		env.ambient_light_energy = 0.5  # professional range 0.3-0.8
 	# Stadium materials: real PBR, no fake glow, proper light response.
 	var stadium := get_node_or_null("Stadium")
@@ -70,6 +71,7 @@ func _light_up() -> void:
 					if bm != null:
 						bm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 						bm.emission_enabled = false  # real PBR - no fake lift
+						bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# Floodlights: subtle daytime fill only (was way too strong).
 	var corners: Array = [
 		Vector3(-48.0, 36.0, -40.0),

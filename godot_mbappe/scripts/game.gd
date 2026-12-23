@@ -46,10 +46,11 @@ func _run_smoke_test() -> void:
 	Input.action_press("move_forward", 1.0)
 	await get_tree().create_timer(2.0).timeout
 	var moved: float = player.global_position.distance_to(start)
-	print("[SMOKE] moved %.2f m in 2s (expect > 2)" % moved)
+	print("[SMOKE] moved %.2f m in 2s (expect > 2) | vel=%s | on_floor=%s" % [
+			moved, str(player.velocity), str(player.is_on_floor())])
 	var anim := player.get_node_or_null("ModelPivot")
-	if anim != null:
-		var ap := player._find_anim_player(anim) if player.has_method("_find_anim_player") else null
+	if anim != null and player.has_method("_find_anim_player"):
+		var ap: AnimationPlayer = player._find_anim_player(anim)
 		if ap != null:
 			print("[SMOKE] anim playing: %s speed_scale %.2f" % [ap.current_animation, ap.speed_scale])
 	Input.action_release("move_forward")

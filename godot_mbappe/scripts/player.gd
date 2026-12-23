@@ -52,10 +52,10 @@ func _physics_process(delta: float) -> void:
 	# Camera-relative movement direction.
 	var dir := Vector3.ZERO
 	if _input_vec.length() > 0.05:
-		var cam_rig := get_tree().get_first_node_in_group("camera_rig")
+		var cam := get_tree().get_first_node_in_group("game_camera")
 		var basis := Basis.IDENTITY
-		if cam_rig is Node3D:
-			basis = cam_rig.global_transform.basis
+		if cam is Node3D:
+			basis = cam.global_transform.basis
 		var forward := -basis.z
 		forward.y = 0.0
 		forward = forward.normalized()

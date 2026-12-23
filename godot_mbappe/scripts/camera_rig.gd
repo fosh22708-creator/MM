@@ -18,6 +18,7 @@ var _manual_time: float = 99.0
 
 func _ready() -> void:
 	add_to_group("camera_rig")
+	$SpringArm/Camera.add_to_group("game_camera")
 	spring.spring_length = 4.2
 	spring.margin = 0.25
 
@@ -34,9 +35,10 @@ func _process(delta: float) -> void:
 			if speed > 1.0:
 				var model_pivot: Node3D = player.get_node_or_null("ModelPivot")
 				if model_pivot != null:
-					orbit_yaw = lerp_angle(orbit_yaw, model_pivot.rotation.y, 1.0 - exp(-auto_align_speed * delta))
+					var behind: float = model_pivot.rotation.y + PI
+					orbit_yaw = lerp_angle(orbit_yaw, behind, 1.0 - exp(-auto_align_speed * delta))
 	rotation.y = orbit_yaw
-	spring.rotation.x = orbit_pitch
+	spring.rotation = Vector3(orbit_pitch, PI, 0.0)
 
 
 ## Called by TouchUI on right-side screen drags.

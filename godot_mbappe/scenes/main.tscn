@@ -80,42 +80,43 @@ directional_shadow_max_distance = 90.0
 [node name="Ground" type="StaticBody3D" parent="Field"]
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
 shape = SubResource("ground_shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Field/Ground"]
-transform = Transform3D(160, 0, 0, 0, 0.4, 0, 0, 0, 160, 0, 0, 0)
+transform = Transform3D(160, 0, 0, 0, 0.4, 0, 0, 0, 160, 0, -0.2, 0)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("grass")
 
 [node name="Lines" type="Node3D" parent="Field"]
 
 [node name="Halfway" type="MeshInstance3D" parent="Field/Lines"]
-transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 0, 0.215, 0)
+transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 0, 0.015, 0)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("white")
 
 [node name="CenterCircle" type="MeshInstance3D" parent="Field/Lines"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.215, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
 mesh = SubResource("ring")
 surface_material_override/0 = SubResource("white")
 
 [node name="GoalLineA" type="MeshInstance3D" parent="Field/Lines"]
-transform = Transform3D(90, 0, 0, 0, 0.03, 0, 0, 0, 0.35, 0, 0.215, -45)
+transform = Transform3D(90, 0, 0, 0, 0.03, 0, 0, 0, 0.35, 0, 0.015, -45)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("white")
 
 [node name="GoalLineB" type="MeshInstance3D" parent="Field/Lines"]
-transform = Transform3D(90, 0, 0, 0, 0.03, 0, 0, 0, 0.35, 0, 0.215, 45)
+transform = Transform3D(90, 0, 0, 0, 0.03, 0, 0, 0, 0.35, 0, 0.015, 45)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("white")
 
 [node name="TouchlineL" type="MeshInstance3D" parent="Field/Lines"]
-transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, -45, 0.215, 0)
+transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, -45, 0.015, 0)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("white")
 
 [node name="TouchlineR" type="MeshInstance3D" parent="Field/Lines"]
-transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 45, 0.215, 0)
+transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 45, 0.015, 0)
 mesh = SubResource("unit_box")
 surface_material_override/0 = SubResource("white")
 
@@ -225,6 +226,7 @@ spring_length = 4.2
 margin = 0.25
 
 [node name="Camera" type="Camera3D" parent="CameraRig/SpringArm"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 fov = 65.0
 
 [node name="UI" type="CanvasLayer" parent="."]

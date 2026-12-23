@@ -4,12 +4,12 @@ extends Node3D
 ## player's chest every frame — so the player is ALWAYS in frame.
 ## The spring arm collides with walls (layer 4) only, never the ground.
 
-@export var follow_height: float = 1.4
+@export var follow_height: float = 1.25
 @export var follow_speed: float = 6.0
-@export var camera_distance: float = 5.6
+@export var camera_distance: float = 4.0
 @export var camera_pitch: float = -0.30
 @export var align_speed: float = 3.2
-@export var aim_height: float = 1.35
+@export var aim_height: float = 1.05
 
 var orbit_yaw: float = 0.0
 

@@ -3,8 +3,8 @@ extends CharacterBody3D
 ## Reads joystick actions from TouchUI, moves camera-relative,
 ## plays the "Run" clip of the glTF model.
 
-@export var walk_speed: float = 2.4
-@export var sprint_speed: float = 6.8
+@export var walk_speed: float = 2.2
+@export var sprint_speed: float = 5.0
 @export var acceleration: float = 14.0
 @export var rotation_speed: float = 12.0
 @export var gravity: float = 22.0
@@ -91,7 +91,8 @@ func _update_animation() -> void:
 	if speed > 0.3:
 		if not _anim.is_playing():
 			_anim.play("Run")
-		_anim.speed_scale = clampf(speed / walk_speed, 0.4, 1.7)
+		# Never faster than the original mocap (1.0 = natural pace, no speed-up).
+		_anim.speed_scale = clampf(speed / sprint_speed, 0.5, 1.0)
 	else:
 		# Gentle in-place jog when idle (the model has no idle clip).
 		_anim.speed_scale = 0.12

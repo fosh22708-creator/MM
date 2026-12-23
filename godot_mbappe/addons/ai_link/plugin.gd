@@ -5,13 +5,17 @@ extends EditorPlugin
 ## it runs the GDScript inside the open project immediately.
 ## You confirm results with the Snapshot button (send it back in chat).
 
-const POLL_URL := "https://raw.githubusercontent.com/fosh22708-creator/MM/site/bridge/next.json?cb="
+const POLL_URLS := [
+	"https://cdn.jsdelivr.net/gh/fosh22708-creator/MM@site/bridge/next.json",
+	"https://raw.githubusercontent.com/fosh22708-creator/MM/site/bridge/next.json",
+]
 const POLL_SEC := 4.0
 
 var _timer: Timer
 var _http: HTTPRequest
 var _label: Label
 var _last_id: int = 0
+var _url_i: int = 0
 
 
 func _enter_tree() -> void:
@@ -48,13 +52,14 @@ func _exit_tree() -> void:
 
 
 func _poll() -> void:
-	_http.request(POLL_URL + str(Time.get_ticks_msec()))
+	_http.request(POLL_URLS[_url_i % POLL_URLS.size()] + "?cb=" + str(Time.get_ticks_msec()))
 
 
 func _on_http(result: int, code: int, _headers: PackedStringArray,
 		body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		_label.text = "AI Link: waiting... (HTTP %d)" % code
+		_url_i += 1
+		_label.text = "AI Link: retrying... (HTTP %d)" % code
 		return
 	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if not (data is Dictionary):

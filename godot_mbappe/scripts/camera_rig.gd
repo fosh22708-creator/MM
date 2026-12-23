@@ -17,6 +17,12 @@ var orbit_yaw: float = 0.0
 @onready var cam: Camera3D = $SpringArm/Camera
 
 
+func apply_live() -> void:
+	# Called by the AI Link runtime client after changing exports.
+	spring.spring_length = camera_distance
+	spring.collision_mask = 4
+
+
 func _ready() -> void:
 	add_to_group("camera_rig")
 	cam.add_to_group("game_camera")

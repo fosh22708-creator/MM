@@ -1,4 +1,4 @@
-# ⚽ Mbappe Runner — Godot 4 Project
+# ⚽ Mbappe Runner PES v5 — Godot 4.8 Project
 
 مشروع Godot 4 احترافي: موديل مبابي (eFootball) يركض بحرية في ملعب نهاري 🏟️
 - كاميرا شخص ثالث (تتبع + سحب بالإصبع للدوران + زر تقريب)

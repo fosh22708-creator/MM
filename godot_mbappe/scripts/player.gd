@@ -84,6 +84,12 @@ func _physics_process(delta: float) -> void:
 	_update_animation()
 
 
+func _process(_delta: float) -> void:
+	var blob := get_tree().get_root().get_node_or_null("Main/BlobShadow")
+	if blob is Node3D:
+		(blob as Node3D).global_position = Vector3(global_position.x, 0.015, global_position.z)
+
+
 func _update_animation() -> void:
 	if _anim == null:
 		return

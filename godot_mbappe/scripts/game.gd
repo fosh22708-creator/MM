@@ -24,7 +24,7 @@ func _fix_stadium() -> void:
 		var under := MeshInstance3D.new()
 		under.name = "PitchUnderlay"
 		var plane := PlaneMesh.new()
-		plane.size = Vector2(150.0, 110.0)
+		plane.size = Vector2(240.0, 200.0)  # reaches under the stands - no voids anywhere
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.22, 0.55, 0.22)
 		mat.roughness = 1.0
@@ -60,7 +60,29 @@ func _fix_stadium() -> void:
 		var spring := rig.get_node_or_null("SpringArm") as SpringArm3D
 		if spring != null:
 			spring.collision_mask = 0
-	print("[Visuals] stadium fixes: gaps closed, thin lines, smooth edges")
+	_add_blob_shadow()
+	print("[Visuals] stadium fixes: gaps closed, thin lines, smooth edges, no shadow stutter")
+
+
+func _add_blob_shadow() -> void:
+	# Classic mobile trick: soft dark disc under the player = shadow without cost.
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null or get_node_or_null("BlobShadow") != null:
+		return
+	var blob := MeshInstance3D.new()
+	blob.name = "BlobShadow"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.55
+	cyl.bottom_radius = 0.55
+	cyl.height = 0.02
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.0, 0.0, 0.0, 0.35)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blob.mesh = cyl
+	blob.material_override = bmat
+	add_child(blob)
+	blob.global_position = Vector3(player.global_position.x, 0.015, player.global_position.z)
 
 
 func _reposition_walls() -> void:
@@ -107,8 +129,8 @@ func _light_up() -> void:
 		sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
 		sun.light_energy = 3.0  # cloudless noon, per Godot docs
 		sun.light_color = Color(1.0, 0.96, 0.9)
-		sun.shadow_enabled = true
-		sun.light_angular_distance = 0.0  # PCSS off = fast standard shadows
+		sun.shadow_enabled = false  # no shadow stutter on mobile (blob shadow instead)
+		sun.light_angular_distance = 0.0
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 70.0
 		sun.shadow_normal_bias = 1.5

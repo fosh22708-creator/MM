@@ -24,10 +24,15 @@ func _ready() -> void:
 		push_warning("[MbappeRunner] No AnimationPlayer found under ModelPivot.")
 		return
 	if _anim.has_animation("Run"):
+		var clip := _anim.get_animation("Run")
+		clip.loop_mode = Animation.LOOP_LINEAR  # guarantee a looping run cycle
 		_anim.play("Run")
 		_anim.speed_scale = 0.15
 	else:
-		push_warning("[MbappeRunner] 'Run' clip missing: %s" % str(_anim.get_animation_list()))
+		var clips := _anim.get_animation_list()
+		push_warning("[MbappeRunner] 'Run' clip missing: %s" % str(clips))
+		if clips.size() > 0:
+			_anim.play(clips[0])
 
 
 func _find_anim_player(node: Node) -> AnimationPlayer:

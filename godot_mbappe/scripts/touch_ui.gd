@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v26 - FPS Meter"
+const VERSION_BADGE := "PES v27 - Ultra Smooth"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
@@ -24,6 +24,11 @@ func _ready() -> void:
 	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
+
+
+func _process(_delta: float) -> void:
+	# Refresh the FPS meter live (cheap: a few draw calls).
+	queue_redraw()
 
 
 func set_textures(base: Texture2D, knob: Texture2D) -> void:

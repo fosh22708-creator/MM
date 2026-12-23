@@ -91,6 +91,8 @@ func _light_up() -> void:
 		spot.position = corners[i]
 		spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
 		spot.light_energy = 0.0  # OFF for max smoothness (day stadium)
+		spot.visible = false
+		spot.process_mode = Node.PROCESS_MODE_DISABLED
 		spot.light_color = Color(1.0, 0.98, 0.92)
 		spot.spot_range = 150.0
 		spot.spot_angle = 55.0

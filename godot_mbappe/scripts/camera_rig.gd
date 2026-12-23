@@ -6,10 +6,10 @@ extends Node3D
 
 @export var follow_height: float = 1.25
 @export var follow_speed: float = 6.0
-@export var camera_distance: float = 4.0
+@export var camera_distance: float = 3.2
 @export var camera_pitch: float = -0.30
 @export var align_speed: float = 3.2
-@export var aim_height: float = 1.05
+@export var aim_height: float = 1.0
 
 var orbit_yaw: float = 0.0
 

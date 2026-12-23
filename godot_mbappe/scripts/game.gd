@@ -32,28 +32,45 @@ func _hide_audience() -> void:
 
 
 func _light_up() -> void:
-	# Sun: stronger, warmer, soft shadows.
+	# Professional Godot 4 lighting (researched best practice):
+	# AgX tone mapping FIRST, then physically sensible energies.
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
-		sun.light_energy = 2.2  # FULL BRIGHT - no darkness anywhere
-		sun.light_color = Color(1.0, 0.97, 0.9)
+		sun.light_energy = 3.0  # cloudless noon, per Godot docs
+		sun.light_color = Color(1.0, 0.96, 0.9)
 		sun.shadow_enabled = true
-		sun.shadow_blur = 2.0
-	# Environment graphics: ACES tone mapping + glow/bloom + cool fill light.
+		sun.light_angular_distance = 0.8  # soft PCSS sun shadows
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = 80.0
+		sun.shadow_normal_bias = 1.0
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
 		var env: Environment = we.environment
-		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.35  # vivid
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX  # best hue-preserving
+		env.tonemap_exposure = 1.0  # neutral - tonemap does the work
+		env.tonemap_white = 6.0  # photorealistic white point (6-8)
 		env.glow_enabled = true
-		env.glow_intensity = 1.0
-		env.glow_bloom = 0.08
-		env.ambient_light_energy = 1.4  # bright everywhere, no dark corners
-		env.ambient_light_color = Color(0.75, 0.82, 0.95)
+		env.glow_intensity = 0.8
+		env.glow_bloom = 0.1  # gentle warm bloom
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	# Four stadium floodlights (no shadows = cheap on mobile).
-	# Always UPDATE existing ones too (live commands may re-run).
+		env.ambient_light_energy = 0.5  # professional range 0.3-0.8
+	# Stadium materials: real PBR, no fake glow, proper light response.
+	var stadium := get_node_or_null("Stadium")
+	if stadium != null:
+		for m: Node in stadium.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = m as MeshInstance3D
+			if mi == null:
+				continue
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var bm: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
+					if bm != null:
+						bm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+						bm.emission_enabled = false  # real PBR - no fake lift
+	# Floodlights: subtle daytime fill only (was way too strong).
 	var corners: Array = [
 		Vector3(-48.0, 36.0, -40.0),
 		Vector3(48.0, 36.0, -40.0),
@@ -73,30 +90,13 @@ func _light_up() -> void:
 			fl.add_child(spot)
 		spot.position = corners[i]
 		spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
-		spot.light_energy = 6.0  # blazing bright
+		spot.light_energy = 0.8  # gentle fill - daylight rules
 		spot.light_color = Color(1.0, 0.98, 0.92)
-		spot.spot_range = 220.0
-		spot.spot_angle = 75.0  # wide flood - lights the WHOLE stadium
-		spot.spot_attenuation = 0.5
+		spot.spot_range = 150.0
+		spot.spot_angle = 55.0
+		spot.spot_attenuation = 0.6
 		spot.shadow_enabled = false
-	# The stadium roof shadows the stands and its materials may be unlit
-	# (baked). Fix ALL of it so every corner gets bright.
-	var stadium := get_node_or_null("Stadium")
-	if stadium != null:
-		for m: Node in stadium.find_children("*", "MeshInstance3D", true, false):
-			var mi: MeshInstance3D = m as MeshInstance3D
-			if mi == null:
-				continue
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if mi.mesh != null:
-				for s: int in range(mi.mesh.get_surface_count()):
-					var bm: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
-					if bm != null:
-						bm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-						bm.emission_enabled = true
-						bm.emission = Color(0.22, 0.22, 0.22)
-						bm.emission_energy_multiplier = 1.0
-	print("[Visuals] stadium lighting + graphics applied")
+	print("[Visuals] PROFESSIONAL lighting applied (AgX, sun 3.0, sky ambient 0.5)")
 
 
 func _register_pc_keys() -> void:

@@ -1,18 +1,81 @@
 extends Node3D
 ## Bootstrap: registers PC keyboard bindings (the game itself is touch-first),
-## sets the sun, and runs a smoke test when launched with `-- --smoke`.
+## sets stadium lighting/graphics, hides the crowd for performance,
+## and runs a smoke test when launched with `-- --smoke`.
 
 
 func _ready() -> void:
 	_register_pc_keys()
-	var sun := get_node_or_null("Sun") as DirectionalLight3D
-	if sun != null:
-		sun.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
-		sun.light_energy = 1.25
-		sun.shadow_enabled = true
-	print("[MbappeRunner] Ready. PES-style: fixed joystick bottom-left, analog speed, chase camera.")
+	setup_visuals()
+	print("[MbappeRunner] Ready. Stadium edition: fixed joystick, screen-drag camera, day stadium.")
 	if "--smoke" in OS.get_cmdline_user_args():
 		_run_smoke_test()
+
+
+func setup_visuals() -> void:
+	_hide_audience()
+	_light_up()
+
+
+func _hide_audience() -> void:
+	# The crowd meshes are heavy on phones - hide them (stands stay).
+	var stadium := get_node_or_null("Stadium")
+	if stadium == null:
+		return
+	var hidden: int = 0
+	for child: Node in stadium.find_children("st029_audi*", "Node3D", true, false):
+		var n3: Node3D = child as Node3D
+		if n3 != null:
+			n3.visible = false
+			hidden += 1
+	print("[Visuals] audience hidden: %d meshes (performance!)" % hidden)
+
+
+func _light_up() -> void:
+	# Sun: stronger, warmer, soft shadows.
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
+		sun.light_energy = 1.5
+		sun.light_color = Color(1.0, 0.97, 0.9)
+		sun.shadow_enabled = true
+		sun.shadow_blur = 2.0
+	# Environment graphics: ACES tone mapping + glow/bloom + cool fill light.
+	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we != null and we.environment != null:
+		var env: Environment = we.environment
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 1.12
+		env.glow_enabled = true
+		env.glow_intensity = 0.9
+		env.glow_bloom = 0.08
+		env.ambient_light_energy = 0.9
+		env.ambient_light_color = Color(0.75, 0.82, 0.95)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	# Four stadium floodlights (no shadows = cheap on mobile).
+	if get_node_or_null("Floodlights") == null:
+		var fl := Node3D.new()
+		fl.name = "Floodlights"
+		add_child(fl)
+		var corners: Array = [
+			Vector3(-60.0, 40.0, -48.0),
+			Vector3(60.0, 40.0, -48.0),
+			Vector3(-60.0, 40.0, 48.0),
+			Vector3(60.0, 40.0, 48.0),
+		]
+		for i: int in range(4):
+			var spot := SpotLight3D.new()
+			spot.name = "Flood%d" % i
+			fl.add_child(spot)
+			spot.position = corners[i]
+			spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
+			spot.light_energy = 2.5
+			spot.light_color = Color(1.0, 0.98, 0.92)
+			spot.spot_range = 150.0
+			spot.spot_angle = 60.0
+			spot.spot_attenuation = 0.6
+			spot.shadow_enabled = false
+	print("[Visuals] stadium lighting + graphics applied")
 
 
 func _register_pc_keys() -> void:

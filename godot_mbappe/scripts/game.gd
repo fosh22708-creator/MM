@@ -28,40 +28,52 @@ func _fix_stadium() -> void:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.22, 0.55, 0.22)
 		mat.roughness = 1.0
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		under.mesh = plane
 		under.material_override = mat
-		under.position = Vector3(0.0, -0.03, 0.0)
+		under.position = Vector3(0.0, -0.06, 0.0)  # extra depth margin - no z-fighting
 		add_child(under)
-	# 2) Replace the too-thick goal line with proper thin lines.
+	# 2) Hide the one too-thick GLB line mesh (painted lines stay - no doubles).
 	var stadium := get_node_or_null("Stadium")
 	if stadium != null:
 		for c: Node in stadium.find_children("pitch_line_thicker*", "MeshInstance3D", true, false):
 			(c as MeshInstance3D).visible = false
-	if get_node_or_null("ThinLines") == null:
-		var lines := Node3D.new()
-		lines.name = "ThinLines"
-		add_child(lines)
-		for z: float in [-33.9, 33.9]:
-			var line := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(105.0, 0.012, 0.22)
-			var lmat := StandardMaterial3D.new()
-			lmat.albedo_color = Color(1.0, 1.0, 1.0)
-			lmat.roughness = 0.9
-			line.mesh = box
-			line.material_override = lmat
-			line.position = Vector3(0.0, 0.012, z)
-			lines.add_child(line)
-	# 3) Push invisible walls out to the stands (no mid-run snags).
+	# Remove old v29/v30 line bars if present (they doubled the painted touchlines).
+	for old_name: String in ["ThinLines", "PitchMarks"]:
+		var old_node := get_node_or_null(old_name)
+		if old_node != null:
+			old_node.queue_free()
+	# 3) SHIMMER FIX: the white painted circles are thin + high contrast.
+	#    Softer mip selection + max anisotropy = rock-steady lines when running.
+	_kill_line_shimmer()
+	# 4) Push invisible walls out to the stands (no mid-run snags).
 	_reposition_walls()
-	# 4) Camera arm never collides (no camera snags ever).
+	# 5) Camera arm never collides (no camera snags ever).
 	var rig := get_tree().get_first_node_in_group("camera_rig")
 	if rig != null:
 		var spring := rig.get_node_or_null("SpringArm") as SpringArm3D
 		if spring != null:
 			spring.collision_mask = 0
 	_add_blob_shadow()
-	print("[Visuals] stadium fixes: gaps closed, thin lines, smooth edges, no shadow stutter")
+	print("[Visuals] stadium fixes: gaps closed, no line shimmer, no shadow stutter")
+
+
+func _kill_line_shimmer() -> void:
+	# Live-apply the anti-shimmer settings (also persisted to project.godot).
+	ProjectSettings.set_setting("rendering/textures/default_filters/anisotropic_filtering_level", 4)
+	ProjectSettings.set_setting("rendering/textures/default_filters/texture_mipmap_bias", 0.3)
+	var stadium := get_node_or_null("Stadium")
+	if stadium == null:
+		return
+	for m: Node in stadium.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s: int in range(mi.mesh.get_surface_count()):
+			var bm: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
+			if bm != null:
+				bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	print("[Visuals] line shimmer killed: aniso 16x + mip bias +0.3")
 
 
 func _add_blob_shadow() -> void:

@@ -29,6 +29,7 @@ func _ready() -> void:
 	spring.spring_length = camera_distance
 	spring.margin = 0.3
 	spring.collision_mask = 0  # never collide = never snag/squash the camera
+	cam.near = 0.3  # depth precision - no z-fighting ever
 	cam.far = 50000.0  # the stadium sky dome reaches ~16 km
 
 

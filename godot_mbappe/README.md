@@ -55,3 +55,12 @@ godot_mbappe/
 
 ---
 صُنع بواسطة Arena Agent — استمتع! ⚽
+
+## 🤖 AI Link (Live Editing — NO Colab!)
+The project includes the **AI Link** plugin (`addons/ai_link/`). When the
+project is open in the Godot editor, the agent can push commands straight
+to this project through GitHub (no Colab, no tokens):
+- A small **AI Link** dock shows status (left side).
+- **Snapshot** saves a screenshot (`ai_snap.png`) to Pictures/Downloads —
+  send it back in the chat so the agent can SEE and refine.
+- Commands apply automatically within seconds ("Apply now" forces it).

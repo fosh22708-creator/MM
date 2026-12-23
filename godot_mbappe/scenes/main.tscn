@@ -181,24 +181,28 @@ surface_material_override/0 = SubResource("grey")
 [node name="Walls" type="Node3D" parent="Field"]
 
 [node name="WallN" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallN"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -46)
 shape = SubResource("wall_z_shape")
 
 [node name="WallS" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallS"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 46)
 shape = SubResource("wall_z_shape")
 
 [node name="WallW" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallW"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 2, 0)
 shape = SubResource("wall_x_shape")
 
 [node name="WallE" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
 
 [node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallE"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 2, 0)
@@ -206,7 +210,7 @@ shape = SubResource("wall_x_shape")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 script = ExtResource("2")
 
 [node name="Collision" type="CollisionShape3D" parent="Player"]

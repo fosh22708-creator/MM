@@ -10,7 +10,7 @@ func _ready() -> void:
 		sun.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
 		sun.light_energy = 1.25
 		sun.shadow_enabled = true
-	print("[MbappeRunner] Ready. Controls: joystick left, SPRINT + CAM right, swipe to orbit.")
+	print("[MbappeRunner] Ready. PES-style: fixed joystick bottom-left, analog speed, chase camera.")
 	if "--smoke" in OS.get_cmdline_user_args():
 		_run_smoke_test()
 
@@ -48,6 +48,11 @@ func _run_smoke_test() -> void:
 	var moved: float = player.global_position.distance_to(start)
 	print("[SMOKE] moved %.2f m in 2s (expect > 2) | vel=%s | on_floor=%s" % [
 			moved, str(player.velocity), str(player.is_on_floor())])
+	var cam := get_tree().get_first_node_in_group("game_camera")
+	if cam is Node3D:
+		var dist: float = cam.global_position.distance_to(player.global_position)
+		var h: float = cam.global_position.y - player.global_position.y
+		print("[SMOKE] camera distance=%.2f m (expect ~6), height=%.2f m (expect >1.5)" % [dist, h])
 	var anim := player.get_node_or_null("ModelPivot")
 	if anim != null and player.has_method("_find_anim_player"):
 		var ap: AnimationPlayer = player._find_anim_player(anim)

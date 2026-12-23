@@ -3,13 +3,11 @@ extends CharacterBody3D
 ## Reads joystick actions from TouchUI, moves camera-relative,
 ## plays the "Run" clip of the glTF model.
 
-@export var walk_speed: float = 3.2
-@export var sprint_speed: float = 7.0
+@export var walk_speed: float = 2.4
+@export var sprint_speed: float = 6.8
 @export var acceleration: float = 14.0
 @export var rotation_speed: float = 12.0
 @export var gravity: float = 22.0
-
-var sprinting: bool = false
 
 var _anim: AnimationPlayer = null
 var _model_pivot: Node3D = null
@@ -47,7 +45,6 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 
 func _physics_process(delta: float) -> void:
 	_input_vec = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	sprinting = Input.is_action_pressed("sprint")
 
 	# Camera-relative movement direction.
 	var dir := Vector3.ZERO
@@ -64,7 +61,9 @@ func _physics_process(delta: float) -> void:
 		right = right.normalized()
 		dir = (forward * (-_input_vec.y) + right * _input_vec.x).normalized()
 
-	var target_speed := sprint_speed if sprinting else walk_speed
+	# PES-style analog speed: gentle jog at light push, full sprint at full push.
+	var push := clampf(_input_vec.length(), 0.0, 1.0)
+	var target_speed := lerpf(walk_speed, sprint_speed, push)
 	var target_vel := dir * target_speed
 	var blend := 1.0 - exp(-acceleration * delta)
 	velocity.x = lerpf(velocity.x, target_vel.x, blend)

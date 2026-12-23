@@ -6,8 +6,8 @@ extends EditorPlugin
 ## You confirm results with the Snapshot button (send it back in chat).
 
 const POLL_URLS := [
-	"https://cdn.jsdelivr.net/gh/fosh22708-creator/MM@site/bridge/next.json",
 	"https://raw.githubusercontent.com/fosh22708-creator/MM/site/bridge/next.json",
+	"https://cdn.jsdelivr.net/gh/fosh22708-creator/MM@site/bridge/next.json",
 ]
 const POLL_SEC := 4.0
 

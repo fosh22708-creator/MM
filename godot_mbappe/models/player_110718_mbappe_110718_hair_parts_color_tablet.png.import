@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lb5d4g11uv2j"
-path="res://.godot/imported/player_110718_mbappe_110718_hair_parts_color_tablet.png-208639d4b33b5063fc1be6d230debed9.ctex"
+path.s3tc="res://.godot/imported/player_110718_mbappe_110718_hair_parts_color_tablet.png-208639d4b33b5063fc1be6d230debed9.s3tc.ctex"
+path.etc2="res://.godot/imported/player_110718_mbappe_110718_hair_parts_color_tablet.png-208639d4b33b5063fc1be6d230debed9.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fcf4802672ab75abb7dd501addd0bf2b"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://models/player_110718_mbappe_110718_hair_parts_color_tablet.png"
-dest_files=["res://.godot/imported/player_110718_mbappe_110718_hair_parts_color_tablet.png-208639d4b33b5063fc1be6d230debed9.ctex"]
+dest_files=["res://.godot/imported/player_110718_mbappe_110718_hair_parts_color_tablet.png-208639d4b33b5063fc1be6d230debed9.s3tc.ctex", "res://.godot/imported/player_110718_mbappe_110718_hair_parts_color_tablet.png-208639d4b33b5063fc1be6d230debed9.etc2.ctex"]
 
 [params]
 

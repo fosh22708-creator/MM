@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://oj46c8drni3p"
-path="res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5798ca59be4ffa1c6fdb8dc6593c3624.ctex"
+path.s3tc="res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5798ca59be4ffa1c6fdb8dc6593c3624.s3tc.ctex"
+path.etc2="res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5798ca59be4ffa1c6fdb8dc6593c3624.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8de0623462f3ab46b9e15917b5c5123d"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://models/player_110718_mbappe_110718_face_tablet.png"
-dest_files=["res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5798ca59be4ffa1c6fdb8dc6593c3624.ctex"]
+dest_files=["res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5798ca59be4ffa1c6fdb8dc6593c3624.s3tc.ctex", "res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5798ca59be4ffa1c6fdb8dc6593c3624.etc2.ctex"]
 
 [params]
 

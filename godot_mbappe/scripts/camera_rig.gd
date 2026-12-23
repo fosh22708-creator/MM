@@ -28,7 +28,7 @@ func _ready() -> void:
 	cam.add_to_group("game_camera")
 	spring.spring_length = camera_distance
 	spring.margin = 0.3
-	spring.collision_mask = 4  # walls only — the ground can never squash the camera
+	spring.collision_mask = 0  # never collide = never snag/squash the camera
 	cam.far = 50000.0  # the stadium sky dome reaches ~16 km
 
 

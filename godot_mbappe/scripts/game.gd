@@ -15,6 +15,74 @@ func _ready() -> void:
 func setup_visuals() -> void:
 	_hide_audience()
 	_light_up()
+	_fix_stadium()
+
+
+func _fix_stadium() -> void:
+	# 1) Close the void ring between pitch edge and stands with grass.
+	if get_node_or_null("PitchUnderlay") == null:
+		var under := MeshInstance3D.new()
+		under.name = "PitchUnderlay"
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(150.0, 110.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.22, 0.55, 0.22)
+		mat.roughness = 1.0
+		under.mesh = plane
+		under.material_override = mat
+		under.position = Vector3(0.0, -0.03, 0.0)
+		add_child(under)
+	# 2) Replace the too-thick goal line with proper thin lines.
+	var stadium := get_node_or_null("Stadium")
+	if stadium != null:
+		for c: Node in stadium.find_children("pitch_line_thicker*", "MeshInstance3D", true, false):
+			(c as MeshInstance3D).visible = false
+	if get_node_or_null("ThinLines") == null:
+		var lines := Node3D.new()
+		lines.name = "ThinLines"
+		add_child(lines)
+		for z: float in [-33.9, 33.9]:
+			var line := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(105.0, 0.012, 0.22)
+			var lmat := StandardMaterial3D.new()
+			lmat.albedo_color = Color(1.0, 1.0, 1.0)
+			lmat.roughness = 0.9
+			line.mesh = box
+			line.material_override = lmat
+			line.position = Vector3(0.0, 0.012, z)
+			lines.add_child(line)
+	# 3) Push invisible walls out to the stands (no mid-run snags).
+	_reposition_walls()
+	# 4) Camera arm never collides (no camera snags ever).
+	var rig := get_tree().get_first_node_in_group("camera_rig")
+	if rig != null:
+		var spring := rig.get_node_or_null("SpringArm") as SpringArm3D
+		if spring != null:
+			spring.collision_mask = 0
+	print("[Visuals] stadium fixes: gaps closed, thin lines, smooth edges")
+
+
+func _reposition_walls() -> void:
+	var walls := get_node_or_null("Field/Walls")
+	if walls == null:
+		return
+	var wn := walls.get_node_or_null("WallN/Shape") as CollisionShape3D
+	if wn != null and wn.shape is BoxShape3D:
+		wn.position = Vector3(0, 2, -50)
+		(wn.shape as BoxShape3D).size = Vector3(150, 4, 1)
+	var ws := walls.get_node_or_null("WallS/Shape") as CollisionShape3D
+	if ws != null and ws.shape is BoxShape3D:
+		ws.position = Vector3(0, 2, 50)
+		(ws.shape as BoxShape3D).size = Vector3(150, 4, 1)
+	var ww := walls.get_node_or_null("WallW/Shape") as CollisionShape3D
+	if ww != null and ww.shape is BoxShape3D:
+		ww.position = Vector3(-70, 2, 0)
+		(ww.shape as BoxShape3D).size = Vector3(1, 4, 110)
+	var we := walls.get_node_or_null("WallE/Shape") as CollisionShape3D
+	if we != null and we.shape is BoxShape3D:
+		we.position = Vector3(70, 2, 0)
+		(we.shape as BoxShape3D).size = Vector3(1, 4, 110)
 
 
 func _hide_audience() -> void:

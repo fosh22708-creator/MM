@@ -10,9 +10,10 @@ config_version=5
 
 [application]
 
-config/name="Mbappe Runner PES v9 Live"
-config/description="Third-person runner with the Mbappe eFootball model. Touch controls for mobile."
+config/name="Mbappe Runner PES v25 Smooth"
+config/description="Third-person runner with the Mbappe eFootball model. Touch controls for mobile. Real stadium + professional lighting + 60fps tuning."
 run/main_scene="res://scenes/main.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.8")
 
 [display]
@@ -22,6 +23,7 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/vsync/vsync_mode=1
 
 [input]
 
@@ -63,7 +65,14 @@ common/physics_ticks_per_second=60
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/msaa_3d=1
+scaling_3d/scale=0.85
+scaling_3d/mode=0
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/positional_shadow/atlas_size=2048
 textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=false
+environment/glow/upscale_mode=0
 
 [editor_plugins]
 

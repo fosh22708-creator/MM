@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/player_110718_mbappe_110718_face_tablet.png-5
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

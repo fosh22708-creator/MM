@@ -7,7 +7,7 @@ const URLS := [
 	"https://raw.githubusercontent.com/fosh22708-creator/MM/site/bridge/next.json",
 	"https://cdn.jsdelivr.net/gh/fosh22708-creator/MM@site/bridge/next.json",
 ]
-const POLL_SEC := 5.0
+const POLL_SEC := 10.0  # lighter background traffic
 
 var _http: HTTPRequest
 var _label: Label

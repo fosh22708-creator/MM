@@ -40,17 +40,17 @@ func _light_up() -> void:
 		sun.light_energy = 3.0  # cloudless noon, per Godot docs
 		sun.light_color = Color(1.0, 0.96, 0.9)
 		sun.shadow_enabled = true
-		sun.light_angular_distance = 0.8  # soft PCSS sun shadows
+		sun.light_angular_distance = 0.0  # PCSS off = fast standard shadows
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 80.0
-		sun.shadow_normal_bias = 1.0
+		sun.directional_shadow_max_distance = 40.0
+		sun.shadow_normal_bias = 1.5
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
 		var env: Environment = we.environment
 		env.tonemap_mode = Environment.TONE_MAPPER_AGX  # best hue-preserving
 		env.tonemap_exposure = 1.0  # neutral - tonemap does the work
 		env.tonemap_white = 6.0  # photorealistic white point (6-8)
-		env.glow_enabled = true
+		env.glow_enabled = false  # glow costs 2-3ms/frame on mobile - OFF for smoothness
 		env.glow_intensity = 0.8
 		env.glow_bloom = 0.1  # gentle warm bloom
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
@@ -90,7 +90,7 @@ func _light_up() -> void:
 			fl.add_child(spot)
 		spot.position = corners[i]
 		spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
-		spot.light_energy = 0.8  # gentle fill - daylight rules
+		spot.light_energy = 0.0  # OFF for max smoothness (day stadium)
 		spot.light_color = Color(1.0, 0.98, 0.92)
 		spot.spot_range = 150.0
 		spot.spot_angle = 55.0

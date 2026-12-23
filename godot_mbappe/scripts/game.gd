@@ -59,9 +59,21 @@ func _fix_stadium() -> void:
 
 
 func _kill_line_shimmer() -> void:
-	# Live-apply the anti-shimmer settings (also persisted to project.godot).
-	ProjectSettings.set_setting("rendering/textures/default_filters/anisotropic_filtering_level", 4)
-	ProjectSettings.set_setting("rendering/textures/default_filters/texture_mipmap_bias", 0.3)
+	# Official Godot-docs anti-shimmer recipe for mobile:
+	#  - 4x anisotropic (16x is "prohibitive" on mobile GPUs per Godot devs)
+	#  - mipmap bias +0.25 (cancels the -0.152 auto bias from 0.9 scale)
+	#  - gentler FSR sharpening (less aliasing on thin white lines)
+	ProjectSettings.set_setting("rendering/textures/default_filters/anisotropic_filtering_level", 2)
+	ProjectSettings.set_setting("rendering/textures/default_filters/texture_mipmap_bias", 0.25)
+	ProjectSettings.set_setting("rendering/scaling_3d/fsr_sharpness", 0.7)
+	# Viewport properties apply LIVE (documented runtime API):
+	var vp := get_viewport()
+	if vp != null:
+		vp.texture_mipmap_bias = 0.25
+		for prop: Dictionary in vp.get_property_list():
+			if prop["name"] == "fsr_sharpness":
+				vp.set("fsr_sharpness", 0.7)
+				break
 	var stadium := get_node_or_null("Stadium")
 	if stadium == null:
 		return
@@ -73,7 +85,7 @@ func _kill_line_shimmer() -> void:
 			var bm: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
 			if bm != null:
 				bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	print("[Visuals] line shimmer killed: aniso 16x + mip bias +0.3")
+	print("[Visuals] shimmer recipe v32: aniso 4x + viewport bias 0.25 + fsr sharpness 0.7")
 
 
 func _add_blob_shadow() -> void:

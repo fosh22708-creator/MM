@@ -4,6 +4,7 @@ extends Control
 ## The mouse emulates touch on PC (project setting).
 
 const JOY_RADIUS: float = 128.0
+const VERSION_BADGE := "PES v5 - joystick only"
 const KNOB_RADIUS: float = 54.0
 
 var _joy_id: int = -1
@@ -25,6 +26,10 @@ func _update_layout() -> void:
 
 
 func _draw() -> void:
+	# Version badge — so you can SEE this is the new build at a glance.
+	var font := get_theme_default_font()
+	draw_string(font, Vector2(18.0, 34.0), VERSION_BADGE, HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
+			Color(1.0, 1.0, 1.0, 0.85))
 	# Fixed base ring (PES style).
 	draw_circle(_joy_center, JOY_RADIUS * _ui, Color(0.05, 0.05, 0.08, 0.35))
 	draw_arc(_joy_center, JOY_RADIUS * _ui, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.55), 4.0)

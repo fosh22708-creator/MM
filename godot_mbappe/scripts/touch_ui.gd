@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v20 - Pitch Lights"
+const VERSION_BADGE := "PES v21 - Pitch Lights"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO

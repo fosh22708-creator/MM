@@ -53,28 +53,32 @@ func _light_up() -> void:
 		env.ambient_light_color = Color(0.75, 0.82, 0.95)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Four stadium floodlights (no shadows = cheap on mobile).
-	if get_node_or_null("Floodlights") == null:
-		var fl := Node3D.new()
+	# Always UPDATE existing ones too (live commands may re-run).
+	var corners: Array = [
+		Vector3(-48.0, 36.0, -40.0),
+		Vector3(48.0, 36.0, -40.0),
+		Vector3(-48.0, 36.0, 40.0),
+		Vector3(48.0, 36.0, 40.0),
+	]
+	var fl := get_node_or_null("Floodlights")
+	if fl == null:
+		fl = Node3D.new()
 		fl.name = "Floodlights"
 		add_child(fl)
-		var corners: Array = [
-			Vector3(-48.0, 36.0, -40.0),
-			Vector3(48.0, 36.0, -40.0),
-			Vector3(-48.0, 36.0, 40.0),
-			Vector3(48.0, 36.0, 40.0),
-		]
-		for i: int in range(4):
-			var spot := SpotLight3D.new()
+	for i: int in range(4):
+		var spot := fl.get_node_or_null("Flood%d" % i) as SpotLight3D
+		if spot == null:
+			spot = SpotLight3D.new()
 			spot.name = "Flood%d" % i
 			fl.add_child(spot)
-			spot.position = corners[i]
-			spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
-			spot.light_energy = 5.0  # pitch-focused beams
-			spot.light_color = Color(1.0, 0.98, 0.92)
-			spot.spot_range = 115.0
-			spot.spot_angle = 42.0  # narrow: hits the pitch, not the stands
-			spot.spot_attenuation = 0.6
-			spot.shadow_enabled = false
+		spot.position = corners[i]
+		spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
+		spot.light_energy = 5.0  # pitch-focused beams
+		spot.light_color = Color(1.0, 0.98, 0.92)
+		spot.spot_range = 130.0
+		spot.spot_angle = 50.0  # covers the whole pitch, not the stands
+		spot.spot_attenuation = 0.5
+		spot.shadow_enabled = false
 	print("[Visuals] stadium lighting + graphics applied")
 
 

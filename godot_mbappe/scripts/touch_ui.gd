@@ -2,12 +2,11 @@ extends Control
 ## PES/Konami-style touch UI: ONE fixed joystick zone on the left side.
 ## No buttons. Analog speed: light push = jog, full push = sprint.
 ## Touching anywhere on the left half controls the stick (PES behaviour).
-## The mouse emulates touch on PC (project setting).
 
 const JOY_RADIUS: float = 135.0
-const KNOB_RADIUS: float = 56.0
+const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v9 - AI Link live"
+const VERSION_BADGE := "PES v10"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
@@ -32,13 +31,16 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(18.0, 34.0), VERSION_BADGE, HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
 			Color(1.0, 1.0, 1.0, 0.85))
-	# Fixed base ring (PES style).
-	draw_circle(_joy_center, JOY_RADIUS * _ui, Color(0.05, 0.05, 0.08, 0.32))
-	draw_arc(_joy_center, JOY_RADIUS * _ui, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.5), 4.0)
-	# Knob.
-	var knob_pos := _joy_center + _joy_vec * (JOY_RADIUS - KNOB_RADIUS) * _ui
-	draw_circle(knob_pos, KNOB_RADIUS * _ui, Color(1.0, 1.0, 1.0, 0.42))
-	draw_arc(knob_pos, KNOB_RADIUS * _ui, 0.0, TAU, 44, Color(1.0, 1.0, 1.0, 0.85), 3.0)
+	var r := JOY_RADIUS * _ui
+	var k := KNOB_RADIUS * _ui
+	# --- PES-style base: dark donut + white ring + faint inner guide ---
+	draw_circle(_joy_center, r, Color(0.05, 0.06, 0.09, 0.30))
+	draw_arc(_joy_center, r, 0.0, TAU, 72, Color(1.0, 1.0, 1.0, 0.38), 3.0)
+	draw_arc(_joy_center, r * 0.62, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.14), 2.0)
+	# --- PES-style knob: soft solid disc + crisp white rim ---
+	var knob_pos := _joy_center + _joy_vec * (r - k)
+	draw_circle(knob_pos, k, Color(1.0, 1.0, 1.0, 0.50))
+	draw_arc(knob_pos, k, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.95), 2.5)
 
 
 func _input(event: InputEvent) -> void:

@@ -58,6 +58,15 @@ func _on_done(result: int, code: int, _headers: PackedStringArray,
 	_last_id = id
 	var note := String(d.get("note", ""))
 	_label.text = "AI Link: applied #%d %s" % [id, note]
+	# --- live code swap (replaces a script and hot-reloads it) ---
+	var run := String(d.get("run", ""))
+	if not run.is_empty():
+		var s := GDScript.new()
+		s.source_code = run
+		if s.reload() == OK:
+			s.new()
+		else:
+			_label.text = "AI Link: run error #%d" % id
 	# --- live runtime tweaks (property sets on running nodes) ---
 	var rt: Variant = d.get("runtime", {})
 	if rt is Dictionary:

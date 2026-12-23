@@ -79,6 +79,23 @@ func _light_up() -> void:
 		spot.spot_angle = 75.0  # wide flood - lights the WHOLE stadium
 		spot.spot_attenuation = 0.5
 		spot.shadow_enabled = false
+	# The stadium roof shadows the stands and its materials may be unlit
+	# (baked). Fix ALL of it so every corner gets bright.
+	var stadium := get_node_or_null("Stadium")
+	if stadium != null:
+		for m: Node in stadium.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = m as MeshInstance3D
+			if mi == null:
+				continue
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var bm: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
+					if bm != null:
+						bm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+						bm.emission_enabled = true
+						bm.emission = Color(0.22, 0.22, 0.22)
+						bm.emission_energy_multiplier = 1.0
 	print("[Visuals] stadium lighting + graphics applied")
 
 

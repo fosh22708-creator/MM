@@ -36,7 +36,7 @@ func _light_up() -> void:
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		sun.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
-		sun.light_energy = 0.55  # dim: light lives INSIDE the pitch
+		sun.light_energy = 2.2  # FULL BRIGHT - no darkness anywhere
 		sun.light_color = Color(1.0, 0.97, 0.9)
 		sun.shadow_enabled = true
 		sun.shadow_blur = 2.0
@@ -45,11 +45,11 @@ func _light_up() -> void:
 	if we != null and we.environment != null:
 		var env: Environment = we.environment
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.12
+		env.tonemap_exposure = 1.35  # vivid
 		env.glow_enabled = true
-		env.glow_intensity = 1.1
+		env.glow_intensity = 1.0
 		env.glow_bloom = 0.08
-		env.ambient_light_energy = 0.45  # darker stands
+		env.ambient_light_energy = 1.4  # bright everywhere, no dark corners
 		env.ambient_light_color = Color(0.75, 0.82, 0.95)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Four stadium floodlights (no shadows = cheap on mobile).
@@ -73,10 +73,10 @@ func _light_up() -> void:
 			fl.add_child(spot)
 		spot.position = corners[i]
 		spot.look_at_from_position(corners[i], Vector3.ZERO, Vector3.UP)
-		spot.light_energy = 5.0  # pitch-focused beams
+		spot.light_energy = 6.0  # blazing bright
 		spot.light_color = Color(1.0, 0.98, 0.92)
-		spot.spot_range = 130.0
-		spot.spot_angle = 50.0  # covers the whole pitch, not the stands
+		spot.spot_range = 220.0
+		spot.spot_angle = 75.0  # wide flood - lights the WHOLE stadium
 		spot.spot_attenuation = 0.5
 		spot.shadow_enabled = false
 	print("[Visuals] stadium lighting + graphics applied")

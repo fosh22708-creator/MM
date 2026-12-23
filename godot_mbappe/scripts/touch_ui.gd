@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v25 - Smooth 60"
+const VERSION_BADGE := "PES v26 - FPS Meter"
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
@@ -50,6 +50,12 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(18.0, 34.0), VERSION_BADGE, HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
 			Color(1.0, 1.0, 1.0, 0.85))
+	# Live FPS counter (top-right) - proves the bridge + shows real performance.
+	var fps: int = Engine.get_frames_per_second()
+	var fps_color := Color(0.5, 1.0, 0.5, 0.95) if fps >= 50 else (
+			Color(1.0, 0.9, 0.4, 0.95) if fps >= 30 else Color(1.0, 0.4, 0.4, 0.95))
+	draw_string(font, Vector2(size.x - 190.0, 34.0), "FPS: %d" % fps,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 22, fps_color)
 	var r := JOY_RADIUS * _ui
 	var k := KNOB_RADIUS * _ui
 	var knob_pos := _joy_center + _joy_vec * (r - k)

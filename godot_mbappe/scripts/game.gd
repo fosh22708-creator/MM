@@ -130,20 +130,22 @@ func _add_goal_nets() -> void:
 	var texs: Array = _make_net_textures()  # [albedo, normal]
 	for side: float in [-1.0, 1.0]:
 		_add_net_for_goal(nets, texs[0], texs[1], side)
-	print("[Visuals] realistic nets v37: normal-mapped cords + knot AO + goal depth")
+	print("[Visuals] organic nets v38: big hexes + thick cords + hand-tied irregularity + folds")
 
 
 func _make_net_textures() -> Array:
-	# Builds BOTH the albedo and the normal map for the net cords.
+	# Organic hand-tied net texture: BIG clearly-hexagonal cells (~11cm),
+	# thicker visible cords, per-hex irregularity and tone variation -
+	# real nets are never a perfect synthetic grid.
 	var size: int = 256
 	var alb := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	alb.fill(Color(1.0, 1.0, 1.0, 0.0))
 	var nrm := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	nrm.fill(Color(0.5, 0.5, 1.0, 1.0))  # flat normal
-	var r: float = 11.0  # finer ~8cm hexes (delicate pro net)
+	var r: float = 16.0  # BIG hexes ~11cm - clearly hexagonal at any distance
 	var w: float = sqrt(3.0) * r
 	var h: float = 1.5 * r
-	var cord: int = 1
+	var cord: int = 2  # thicker visible cords (5px) like real nets
 	var cols: int = int(ceil(float(size) / w)) + 2
 	var rows: int = int(ceil(float(size) / h)) + 2
 	var knots: Array[Vector2] = []
@@ -153,32 +155,39 @@ func _make_net_textures() -> Array:
 			var cy: float = float(ri) * h
 			if posmod(ri, 2) == 1:
 				cx += w * 0.5  # odd ROWS shift half a cell (correct hex tiling)
+			# Organic irregularity: every hex slightly off-center (hand-tied!)
+			var jx: float = randf_range(-1.4, 1.4)
+			var jy: float = randf_range(-1.4, 1.4)
+			# Slight per-cord tone variation (real nets are never uniform)
+			var tone: float = randf_range(0.90, 1.0)
 			var pts: Array[Vector2] = []
 			for k: int in range(6):
 				var ang: float = deg_to_rad(30.0 + 60.0 * float(k))
-				pts.append(Vector2(cx + cos(ang) * r, cy + sin(ang) * r))
+				pts.append(Vector2(cx + jx + cos(ang) * r, cy + jy + sin(ang) * r))
 			for k: int in range(6):
-				_draw_cord2(alb, nrm, pts[k], pts[(k + 1) % 6], cord)
+				_draw_cord3(alb, nrm, pts[k], pts[(k + 1) % 6], cord, tone)
 				knots.append(pts[k])
 	# Knot ambient occlusion: darker points where cords cross.
 	for knot: Vector2 in knots:
 		_darken_knot(alb, knot)
 	# Soft dirt gradient toward the bottom (real used nets).
-	var y0: int = int(float(size) * 0.6)
+	var y0: int = int(float(size) * 0.55)
 	for y: int in range(y0, size):
 		var t: float = float(y - y0) / (float(size - y0))
 		for x: int in range(size):
 			var c: Color = alb.get_pixel(x, y)
 			if c.a > 0.5:
-				var f: float = 1.0 - 0.18 * t
+				var f: float = 1.0 - 0.22 * t
 				alb.set_pixel(x, y, Color(c.r * f, c.g * f, c.b * f, 1.0))
 	alb.generate_mipmaps()
 	nrm.generate_mipmaps()
 	return [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)]
 
 
-func _draw_cord2(alb: Image, nrm: Image, a: Vector2, b: Vector2, thick: int) -> void:
-	# Draws a white cord AND its cylindrical normal-map profile (3D look!).
+func _draw_cord3(alb: Image, nrm: Image, a: Vector2, b: Vector2, thick: int,
+		tone: float) -> void:
+	# Robust cord drawing: verified square brush for the albedo (never
+	# dotted) + cylindrical normal-map profile for the 3D rope look.
 	var d: Vector2 = b - a
 	var length: float = d.length()
 	if length < 0.001:
@@ -188,16 +197,23 @@ func _draw_cord2(alb: Image, nrm: Image, a: Vector2, b: Vector2, thick: int) -> 
 	var steps: int = int(length * 2.0) + 1
 	for i: int in range(steps + 1):
 		var p: Vector2 = a.lerp(b, float(i) / float(steps))
+		# Albedo: solid square brush (visually verified pattern)
+		for dy: int in range(-thick, thick + 1):
+			for dx: int in range(-thick, thick + 1):
+				var x: int = int(p.x) + dx
+				var y: int = int(p.y) + dy
+				if x >= 0 and y >= 0 and x < alb.get_width() and y < alb.get_height():
+					alb.set_pixel(x, y, Color(tone, tone, tone, 1.0))
+		# Normal: cylindrical profile across the cord (3D shading!)
 		for off: int in range(-thick, thick + 1):
-			var x: int = int(p.x + perp.x * float(off))
-			var y: int = int(p.y + perp.y * float(off))
-			if x >= 0 and y >= 0 and x < alb.get_width() and y < alb.get_height():
-				alb.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+			var x2: int = int(p.x + perp.x * float(off))
+			var y2: int = int(p.y + perp.y * float(off))
+			if x2 >= 0 and y2 >= 0 and x2 < nrm.get_width() and y2 < nrm.get_height():
 				var sv: float = float(off) / float(thick + 1)
 				var nx: float = perp.x * sv
 				var ny: float = perp.y * sv
 				var nz: float = sqrt(maxf(0.0, 1.0 - nx * nx - ny * ny))
-				nrm.set_pixel(x, y,
+				nrm.set_pixel(x2, y2,
 					Color(nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5, 1.0))
 
 
@@ -220,7 +236,7 @@ func _make_net_material(tex: Texture2D, nrm: Texture2D, tint: float) -> Material
 	mat.albedo_color = Color(tint, tint, tint, 1.0)
 	mat.normal_enabled = true
 	mat.normal_texture = nrm
-	mat.normal_scale = 1.4
+	mat.normal_scale = 1.8
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	mat.alpha_scissor_threshold = 0.35
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -329,6 +345,10 @@ func _net_point(bl: Vector3, br: Vector3, tr: Vector3, tl: Vector3,
 	var bot: Vector3 = bl.lerp(br, u)
 	var p: Vector3 = bot.lerp(top, v)
 	p += sag_dir * (sag_len * sin(PI * u) * sin(PI * v))
+	# Subtle organic folds - real nets are never perfectly flat sheets.
+	var n: Vector3 = (br - bl).cross(tl - bl).normalized()
+	var fold: float = 0.018 * sin(u * 11.0 + 1.7) * sin(v * 8.0 + 0.6)
+	p += n * fold
 	return p
 
 

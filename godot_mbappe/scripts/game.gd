@@ -69,8 +69,7 @@ func _fix_stadium() -> void:
 	_add_goal_nets()
 	_add_net_colliders()
 	_add_goal_colliders()
-	_add_ball()
-	print("[Visuals] PRO physics v40: ball + solid nets/posts + net ripple + pitch barrier")
+	print("[Visuals] PRO physics v41: solid reactive nets + solid posts + pitch barrier (ball removed)")
 
 
 func _fix_ground_collider() -> void:
@@ -280,86 +279,6 @@ func _add_goal_colliders() -> void:
 			body.add_child(rs)
 		root.add_child(body)
 	print("[Visuals] iron posts + crossbar solid (no clipping)")
-
-
-func _add_ball() -> void:
-	# Official size-5 football (IFAB Law 2: r=0.11m, mass 0.43kg).
-	# Standalone RigidBody3D + continuous_cd = professional best practice:
-	# never tunnels through posts or net, never sticks to the player.
-	if get_node_or_null("Ball") != null:
-		return
-	var ball := RigidBody3D.new()
-	ball.name = "Ball"
-	ball.mass = 0.43
-	ball.collision_layer = 2  # player does not get blocked by it (pro trick)
-	ball.collision_mask = 5   # ground(1) + walls(4) + goal colliders(1)
-	ball.continuous_cd = true  # pro rule: no tunneling at high speed
-	ball.can_sleep = false
-	var pm := PhysicsMaterial.new()
-	pm.bounce = 0.55
-	pm.friction = 0.5
-	ball.physics_material_override = pm
-	var cs := CollisionShape3D.new()
-	var sph := SphereShape3D.new()
-	sph.radius = 0.11
-	cs.shape = sph
-	ball.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.11
-	sm.height = 0.22
-	mi.mesh = sm
-	mi.material_override = _make_ball_material()
-	ball.add_child(mi)
-	ball.position = Vector3(0.0, 0.11, 0.0)  # center spot
-	ball.add_to_group("ball")
-	add_child(ball)
-	print("[Visuals] official size-5 ball added (0.43kg, continuous CD)")
-
-
-func _make_ball_material() -> Material:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _make_ball_texture()
-	mat.roughness = 0.6
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	return mat
-
-
-func _make_ball_texture() -> ImageTexture:
-	# Classic football: white with black pentagon patches (procedural).
-	var size: int = 256
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.96, 0.96, 0.96, 1.0))
-	var centers: Array[Vector2] = [
-		Vector2(64, 64), Vector2(192, 64), Vector2(128, 128),
-		Vector2(64, 192), Vector2(192, 192), Vector2(2, 128), Vector2(253, 128),
-	]
-	for c: Vector2 in centers:
-		_draw_pentagon(img, c, 30.0)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
-func _draw_pentagon(img: Image, c: Vector2, r: float) -> void:
-	var pts: Array[Vector2] = []
-	for k: int in range(5):
-		var ang: float = deg_to_rad(-90.0 + 72.0 * float(k))
-		pts.append(Vector2(c.x + cos(ang) * r, c.y + sin(ang) * r))
-	for y: int in range(int(c.y - r), int(c.y + r) + 1):
-		if y < 0 or y >= img.get_height():
-			continue
-		var xs: Array[float] = []
-		for k: int in range(5):
-			var a: Vector2 = pts[k]
-			var b: Vector2 = pts[(k + 1) % 5]
-			if (a.y <= float(y) and b.y > float(y)) or (b.y <= float(y) and a.y > float(y)):
-				var t: float = (float(y) - a.y) / (b.y - a.y)
-				xs.append(a.x + t * (b.x - a.x))
-		xs.sort()
-		for i: int in range(0, xs.size() - 1, 2):
-			for x: int in range(int(xs[i]), int(xs[i + 1]) + 1):
-				if x >= 0 and x < img.get_width():
-					img.set_pixel(x, y, Color(0.08, 0.08, 0.1, 1.0))
 
 
 func _add_goal_nets() -> void:

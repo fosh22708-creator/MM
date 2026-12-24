@@ -10,7 +10,6 @@ extends CharacterBody3D
 @export var gravity: float = 22.0
 
 var _anim: AnimationPlayer = null
-var _kick_cd: float = 0.0
 var _model_pivot: Node3D = null
 var _input_vec: Vector2 = Vector2.ZERO
 
@@ -83,23 +82,6 @@ func _physics_process(delta: float) -> void:
 		var weight := 1.0 - exp(-rotation_speed * delta)
 		_model_pivot.rotation.y = lerp_angle(_model_pivot.rotation.y, target_yaw, weight)
 
-	# Pro dribble/kick (researched - FIFA-27 / godot-genre-sports): run
-	# into the ball and it is nudged ahead on a cadence - never sticks.
-	_kick_cd -= delta
-	var ball := get_tree().get_first_node_in_group("ball")
-	if ball is RigidBody3D and _kick_cd <= 0.0:
-		var b: RigidBody3D = ball
-		var to_ball: Vector3 = b.global_position - global_position
-		to_ball.y = 0.0
-		var dist: float = to_ball.length()
-		var run_speed: float = Vector2(velocity.x, velocity.z).length()
-		if dist < 0.8 and run_speed > 0.5:
-			var kick_dir: Vector3 = to_ball.normalized()
-			if dist < 0.05:
-				kick_dir = Vector3(velocity.x, 0.0, velocity.z).normalized()
-			var power: float = (1.5 + run_speed * 1.4) * b.mass
-			b.apply_central_impulse(kick_dir * power + Vector3(0.0, 0.25 * b.mass, 0.0))
-			_kick_cd = 0.22
 	_update_animation()
 
 

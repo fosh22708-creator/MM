@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v49 - MCP Screen Debug"
+const VERSION_BADGE := "PES v50 - Calm Ball"
 const SPRINT_RADIUS: float = 92.0
 
 var diag_line: String = ""

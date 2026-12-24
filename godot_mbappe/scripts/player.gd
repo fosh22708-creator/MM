@@ -138,14 +138,22 @@ func _dribble_ball(_delta: float) -> void:
 			_model_pivot.global_transform.basis.z.z).normalized()
 	var side := Vector3(-fwd.z, 0.0, fwd.x)
 	if speed < 0.4:
-		# STANDING: the ball rests RIGHT AT the feet (the PES look).
+		# v50 STANDING = CALM: the ball must SIT STILL at the feet (the diag
+		# report proved the old spring force kept it rolling at 0.37 m/s!).
+		# PRO REST RULE (minigolf ball research): deadzone - force ONLY if
+		# the ball drifted away, and NEVER wake a nearly-resting ball.
 		var foot_spot: Vector3 = global_position + fwd * 0.22 + side * 0.10
 		foot_spot.y = b.global_position.y
-		if dist < 0.8:
+		_debug_target = foot_spot  # green ring shows the REAL target now
+		if dist < 1.2:
 			var pull_idle: Vector3 = foot_spot - b.global_position
-			if pull_idle.length() > 0.03:
-				b.apply_central_force(pull_idle * 10.0)
-				b.sleeping = false
+			var gap: float = pull_idle.length()
+			var bspeed: float = Vector2(b.linear_velocity.x, b.linear_velocity.z).length()
+			# Only correct REAL drift (> 0.18m) and only when slow - then
+			# release and let the ball sleep. No spring, no oscillation!
+			if gap > 0.18 and bspeed < 0.6:
+				b.apply_central_force(pull_idle.normalized() * 3.5)
+			# else: hands off - the ball settles by itself (grass damping)
 		return
 	if dist > 0.95:
 		return  # too far to reach - the ball is away (real football!)
@@ -162,8 +170,9 @@ func _dribble_ball(_delta: float) -> void:
 	var target: Vector3 = global_position + fwd * lead + side * 0.05
 	target.y = b.global_position.y
 	var pull: Vector3 = target - b.global_position
-	if pull.length() > 0.05 and dist < 0.95:
-		b.apply_central_force(pull * 2.5)
+	# v50: deadzone guidance - only correct real drift, gentle (no spring!)
+	if pull.length() > 0.12 and dist < 0.95:
+		b.apply_central_force(pull.normalized() * 1.8)
 	b.sleeping = false
 	_debug_target = target  # v49: MCP-screen - remember the ideal ball spot
 
@@ -180,8 +189,8 @@ func _foot_kick(b: RigidBody3D, fwd: Vector3, side: Vector3, step: int,
 	if kick_dir.length() < 0.03:
 		kick_dir = fwd + side * (0.12 * foot_sign)
 	kick_dir = kick_dir.normalized()
-	var power: float = (1.2 + speed * 1.1) * b.mass
-	b.apply_central_impulse(kick_dir * power + Vector3(0.0, 0.05 * b.mass, 0.0))
+	var power: float = (0.75 + speed * 0.75) * b.mass  # v50: CALMER kicks - roll, don't pop!
+	b.apply_central_impulse(kick_dir * power + Vector3(0.0, 0.02 * b.mass, 0.0))
 	_kick_count += 1  # v49: MCP-screen diagnostics
 	_debug_kick_flash = 0.18  # flash a ring at the kicking spot
 	_debug_kick_spot = spot
@@ -190,6 +199,13 @@ func _foot_kick(b: RigidBody3D, fwd: Vector3, side: Vector3, step: int,
 	if roll_dir.length() > 0.05:
 		roll_dir = roll_dir.normalized()
 		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.0)
+	# v50: never let a kick launch the ball faster than the player + 2.5
+	var flat := Vector2(b.linear_velocity.x, b.linear_velocity.z)
+	var cap: float = maxf(speed + 2.5, 3.0)
+	if flat.length() > cap:
+		flat = flat.normalized() * cap
+		b.linear_velocity.x = flat.x
+		b.linear_velocity.z = flat.y
 	b.sleeping = false
 
 

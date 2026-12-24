@@ -115,11 +115,10 @@ func _process(_delta: float) -> void:
 
 
 func _dribble_ball(_delta: float) -> void:
-	# v46 PRO DRIBBLE (researched - Godot docs: "an impulse is
-	# time-independent... use the _force functions" for continuous control;
-	# godot-mcp ball tutorial: apply_torque so the ball ROLLS, not slides):
-	# gentle CONTINUOUS force toward the target point ahead of the feet +
-	# visible rolling torque + the ball's own damping = smooth PES dribble.
+	# v47 PES CLOSE CONTROL (نظام بيس - الكرة تحت قدميه): the ball stays TIGHT
+	# under/at the feet like real PES close-control dribbling - never far
+	# ahead! Continuous forces (Godot docs) + visible rolling torque
+	# (godot-mcp ball tutorial) + the ball's own grass damping.
 	var ball := get_tree().get_first_node_in_group("ball")
 	if not (ball is RigidBody3D):
 		return
@@ -128,25 +127,35 @@ func _dribble_ball(_delta: float) -> void:
 	var to_ball: Vector3 = b.global_position - global_position
 	to_ball.y = 0.0
 	var dist: float = to_ball.length()
-	if speed < 0.4 or dist > 2.5:
-		return  # standing, or the ball got away - it rests (real!)
 	var fwd := Vector3(_model_pivot.global_transform.basis.z.x, 0.0,
 			_model_pivot.global_transform.basis.z.z).normalized()
-	var lead: float = clampf(0.35 + speed * 0.12, 0.35, 0.9)  # ball runs ahead
-	# Alternate feet: a slight side-to-side weave while dribbling.
 	var side := Vector3(-fwd.z, 0.0, fwd.x)
-	var weave: float = sin(Time.get_ticks_msec() / 160.0) * 0.10
-	var target: Vector3 = global_position + fwd * lead + side * weave
+	# The PES foot spot: right foot, just in front of the toes.
+	var foot_spot: Vector3 = global_position + fwd * 0.22 + side * 0.10
+	foot_spot.y = b.global_position.y
+	if speed < 0.4:
+		# STANDING: the ball rests RIGHT AT the feet (the PES look!).
+		if dist < 0.8:
+			var pull_idle: Vector3 = foot_spot - b.global_position
+			if pull_idle.length() > 0.03:
+				b.apply_central_force(pull_idle * 10.0)
+				b.sleeping = false
+		return
+	if dist > 2.5:
+		return  # the ball got away - it rests (real!)
+	# RUNNING: tight PES close control - the ball stays UNDER the feet!
+	var lead: float = clampf(0.20 + speed * 0.06, 0.20, 0.38)
+	var weave: float = sin(Time.get_ticks_msec() / 140.0) * 0.06
+	var target: Vector3 = global_position + fwd * lead + side * (0.08 + weave)
 	target.y = b.global_position.y
 	var pull: Vector3 = target - b.global_position
-	# CONTINUOUS force (framerate-independent!) - never repeated impulses:
-	b.apply_central_force(pull * 8.0 + fwd * speed * 0.8)
-	# Visible rolling spin (godot-mcp: "a central force alone mostly slides
-	# the ball... apply_torque around the axis perpendicular to the movement"):
+	# Strong tight pull + gentle forward roll - glued but never stuck:
+	b.apply_central_force(pull * 12.0 + fwd * speed * 0.45)
+	# Visible rolling spin (godot-mcp: "a central force alone mostly slides"):
 	var roll_dir := Vector3(b.linear_velocity.x, 0.0, b.linear_velocity.z)
 	if roll_dir.length() > 0.05:
 		roll_dir = roll_dir.normalized()
-		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.5)
+		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.0)
 	b.sleeping = false  # keep it responsive while dribbling
 
 

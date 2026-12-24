@@ -130,7 +130,7 @@ func _add_goal_nets() -> void:
 	var texs: Array = _make_net_textures()  # [albedo, normal]
 	for side: float in [-1.0, 1.0]:
 		_add_net_for_goal(nets, texs[0], texs[1], side)
-	print("[Visuals] organic nets v38: big hexes + thick cords + hand-tied irregularity + folds")
+	print("[Visuals] PRO nets v39: slanted profile (EN 748: 1.2m top / 2.0m bottom) + tension ropes")
 
 
 func _make_net_textures() -> Array:
@@ -249,34 +249,50 @@ func _make_net_material(tex: Texture2D, nrm: Texture2D, tint: float) -> Material
 
 func _add_net_for_goal(parent: Node3D, tex: Texture2D, nrm: Texture2D,
 		side: float) -> void:
-	# side -1 = left goal, +1 = right goal. Tints create depth inside the
-	# goal (researched: real goals are darker inside).
-	var xf: float = side * 52.52  # just inside the front goal posts
-	var xb: float = side * 54.55  # net back = at the goal ground bar (2m deep)
-	var hw: float = 3.62          # half width - PARALLEL sides (clean box!)
-	var h_front: float = 2.42     # under the crossbar
-	var h_back: float = 2.50      # tiny rise toward the back (like PES)
-	var out: float = side         # outward direction (away from the pitch)
+	# PROFESSIONAL SLANTED NET (research: EN 748 / Bison official nets):
+	# top depth ~1.2m, bottom depth ~2.0m - the classic slopes (ميلان)!
+	# NOT a flat box: the top slopes DOWN to the back and the back net
+	# slants OUT toward the ground - exactly like real stadium goals.
+	var xf: float = side * 52.52   # just inside the front goal posts
+	var hw: float = 3.62           # half width - parallel sides
+	var h_front: float = 2.42      # under the crossbar
+	var xt: float = side * 53.75   # top-back corner: top depth 1.23m (4ft std)
+	var h_back: float = 2.02       # top-back corner: net slopes DOWN (ميلان)
+	var xg: float = side * 54.50   # ground back: bottom depth 1.98m (ground bar)
+	var out: float = side
 	var mat_back: Material = _make_net_material(tex, nrm, 0.80)  # deepest shade
 	var mat_side: Material = _make_net_material(tex, nrm, 0.90)
 	var mat_top: Material = _make_net_material(tex, nrm, 0.97)
 
-	# Back net: vertical, gentle belly outward (lower middle).
+	# Back net: SLANTED plane from the top-back corner down-AND-back to
+	# the ground bar - the classic professional slope (wider at bottom).
 	_add_sagged_panel(parent, mat_back,
-		Vector3(xb, 0.02, -hw), Vector3(xb, 0.02, hw),
-		Vector3(xb, h_back, hw), Vector3(xb, h_back, -hw),
-		Vector3(out * 0.08, 0.0, 0.0))
-	# Top net: nearly horizontal, gentle natural sag.
+		Vector3(xg, 0.02, -hw), Vector3(xg, 0.02, hw),
+		Vector3(xt, h_back, hw), Vector3(xt, h_back, -hw),
+		Vector3(out * 0.07, 0.0, 0.0))
+	# Top net: SLOPES DOWN from the crossbar to the top-back corner -
+	# the professional top slope (depth ~1.2m at the top, per EN 748).
 	_add_sagged_panel(parent, mat_top,
 		Vector3(xf, h_front, -hw), Vector3(xf, h_front, hw),
-		Vector3(xb, h_back, hw), Vector3(xb, h_back, -hw),
-		Vector3(0.0, -0.035, 0.0))
-	# Side nets: clean vertical rectangles, barely-there curve.
+		Vector3(xt, h_back, hw), Vector3(xt, h_back, -hw),
+		Vector3(0.0, -0.04, 0.0))
+	# Side nets: the classic professional trapezoid following the slopes.
 	for zs: float in [-1.0, 1.0]:
 		_add_sagged_panel(parent, mat_side,
-			Vector3(xf, 0.02, zs * hw), Vector3(xb, 0.02, zs * hw),
-			Vector3(xb, h_back, zs * hw), Vector3(xf, h_front, zs * hw),
+			Vector3(xf, 0.02, zs * hw), Vector3(xg, 0.02, zs * hw),
+			Vector3(xt, h_back, zs * hw), Vector3(xf, h_front, zs * hw),
 			Vector3(0.0, 0.0, zs * 0.03))
+	# Tension ropes: from the net's top-back corners to the support frame
+	# behind - exactly like real professional goals (researched: laced
+	# braided cords supporting the upper corners).
+	var rope_mat := StandardMaterial3D.new()
+	rope_mat.albedo_color = Color(0.95, 0.95, 0.95, 1.0)
+	rope_mat.roughness = 1.0
+	rope_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	for zs: float in [-1.0, 1.0]:
+		_add_rope(parent, rope_mat,
+			Vector3(xt, h_back, zs * hw),
+			Vector3(side * 55.38, 2.82, zs * 4.26))
 	# Soft shadow patch on the grass INSIDE the goal (depth/AO look).
 	var patch := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
@@ -293,6 +309,25 @@ func _add_net_for_goal(parent: Node3D, tex: Texture2D, nrm: Texture2D,
 	patch.position = Vector3(side * 53.5, 0.03, 0.0)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(patch)
+
+
+func _add_rope(parent: Node3D, mat: Material, a: Vector3, b: Vector3) -> void:
+	# Thin tension cord stretched between two points (pro goal detail).
+	var rope := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.035, 0.035, a.distance_to(b))
+	rope.mesh = box
+	rope.material_override = mat
+	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rope.position = (a + b) * 0.5
+	var z_axis: Vector3 = (b - a).normalized()
+	var up: Vector3 = Vector3.UP
+	if absf(z_axis.dot(up)) > 0.99:
+		up = Vector3.RIGHT
+	var x_axis: Vector3 = up.cross(z_axis).normalized()
+	var y_axis: Vector3 = z_axis.cross(x_axis).normalized()
+	rope.basis = Basis(x_axis, y_axis, z_axis)
+	parent.add_child(rope)
 
 
 func _add_sagged_panel(parent: Node3D, mat: Material, bl: Vector3, br: Vector3,

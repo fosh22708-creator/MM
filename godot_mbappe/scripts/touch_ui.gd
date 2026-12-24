@@ -7,14 +7,14 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v51 - Light MCP"
+const VERSION_BADGE := "PES v52 - Clean Game"
 const SPRINT_RADIUS: float = 92.0
 
 var diag_line: String = ""
 var dbg_player: Node3D = null
 var _diag_path: String = ""  # cached ONCE (was computed every frame - FREEZE!)
 var _redraw_acc: float = 0.0  # v51: throttled redraw (was every frame!)
-var _mcp_on: bool = true  # v51: triple-tap badge toggles the MCP overlay
+var _mcp_on: bool = false  # v52: MCP OFF - clean game! Triple-tap badge brings it back.
 var _badge_taps: int = 0
 var _badge_tap_t: float = 0.0
 var _joy_id: int = -1

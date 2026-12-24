@@ -46,7 +46,18 @@ func _fix_stadium() -> void:
 	# 3) SHIMMER FIX: the white painted circles are thin + high contrast.
 	#    Softer mip selection + max anisotropy = rock-steady lines when running.
 	_kill_line_shimmer()
-	# 4) Push invisible walls out to the stands (no mid-run snags).
+	# 4) TREMOR FIX (bugs #67432/#75537): the 160m ground BoxShape3D
+	#    causes position-dependent jitter. Replace with an infinite
+	#    WorldBoundaryShape3D floor - the officially recommended fix.
+	_fix_ground_collider()
+	# Lift the visual model 1.5cm so shoe soles are never coplanar
+	# with the pitch surface (no z-fighting at the feet).
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl != null:
+		var pivot := pl.get_node_or_null("ModelPivot") as Node3D
+		if pivot != null:
+			pivot.position.y = 0.015
+	# 5) Push invisible walls out to the stands (no mid-run snags).
 	_reposition_walls()
 	# 5) Camera arm never collides (no camera snags ever).
 	var rig := get_tree().get_first_node_in_group("camera_rig")
@@ -55,7 +66,24 @@ func _fix_stadium() -> void:
 		if spring != null:
 			spring.collision_mask = 0
 	_add_blob_shadow()
-	print("[Visuals] stadium fixes: gaps closed, no line shimmer, no shadow stutter")
+	print("[Visuals] stadium fixes v33: no tremor (floor+interpolation), gaps closed, no shimmer")
+
+
+func _fix_ground_collider() -> void:
+	# Infinite half-space floor instead of one giant box collider.
+	var ground := get_node_or_null("Field/Ground") as StaticBody3D
+	if ground == null:
+		return
+	var shape_node := ground.get_node_or_null("Shape") as CollisionShape3D
+	if shape_node == null:
+		return
+	if shape_node.shape is WorldBoundaryShape3D:
+		return  # already fixed
+	var wb := WorldBoundaryShape3D.new()
+	wb.plane = Plane(Vector3.UP, 0.0)  # infinite solid floor at y=0
+	shape_node.shape = wb
+	shape_node.position = Vector3.ZERO
+	print("[Visuals] ground collider: 160m box -> infinite WorldBoundary (no jitter)")
 
 
 func _kill_line_shimmer() -> void:

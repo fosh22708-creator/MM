@@ -68,10 +68,11 @@ func _physics_process(delta: float) -> void:
 	var blend := 1.0 - exp(-acceleration * delta)
 	velocity.x = lerpf(velocity.x, target_vel.x, blend)
 	velocity.z = lerpf(velocity.z, target_vel.z, blend)
+	# Official Godot 4 pattern (bug #75537): never push into the floor.
+	# The old "velocity.y = -0.5" caused constant collision resolution
+	# = Y oscillation = the visible tremor when running on the pitch.
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-	else:
-		velocity.y = -0.5
 	move_and_slide()
 
 	# Rotate the model toward the movement direction.
@@ -87,7 +88,10 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	var blob := get_tree().get_root().get_node_or_null("Main/BlobShadow")
 	if blob is Node3D:
-		(blob as Node3D).global_position = Vector3(global_position.x, 0.015, global_position.z)
+		# Interpolated transform (documented fix): raw global_position in
+		# _process conflicts with physics interpolation = visual jitter.
+		var it: Transform3D = get_global_transform_interpolated()
+		(blob as Node3D).global_position = Vector3(it.origin.x, 0.035, it.origin.z)
 
 
 func _update_animation() -> void:

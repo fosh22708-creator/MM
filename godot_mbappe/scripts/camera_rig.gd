@@ -26,6 +26,10 @@ func apply_live() -> void:
 func _ready() -> void:
 	add_to_group("camera_rig")
 	cam.add_to_group("game_camera")
+	# Camera computes its own position each frame (documented fix):
+	# turn OFF interpolation on the rig and read the player's
+	# INTERPOLATED transform instead of the raw one = no tremor.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	spring.spring_length = camera_distance
 	spring.margin = 0.3
 	spring.collision_mask = 0  # never collide = never snag/squash the camera
@@ -37,7 +41,10 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if not (player is Node3D):
 		return
-	var target_pos: Vector3 = player.global_position + Vector3(0.0, follow_height, 0.0)
+	# get_global_transform_interpolated() = the player's TRUE drawn position
+	# (documented anti-jitter fix when physics interpolation is enabled).
+	var it: Transform3D = (player as Node3D).get_global_transform_interpolated()
+	var target_pos: Vector3 = it.origin + Vector3(0.0, follow_height, 0.0)
 	global_position = global_position.lerp(target_pos, 1.0 - exp(-follow_speed * delta))
 	# Settle behind the player's facing (PES chase behaviour).
 	var model_pivot: Node3D = player.get_node_or_null("ModelPivot")
@@ -48,4 +55,4 @@ func _process(delta: float) -> void:
 	rotation.y = orbit_yaw
 	spring.rotation = Vector3(camera_pitch, PI, 0.0)
 	# Deterministic aim: the player is ALWAYS in the middle of the frame.
-	cam.look_at(player.global_position + Vector3(0.0, aim_height, 0.0), Vector3.UP)
+	cam.look_at(it.origin + Vector3(0.0, aim_height, 0.0), Vector3.UP)

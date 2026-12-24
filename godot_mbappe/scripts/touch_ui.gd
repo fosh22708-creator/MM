@@ -7,13 +7,17 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v52 - Clean Game"
+const VERSION_BADGE := "PES v53 - Freeze Free MCP"
 const SPRINT_RADIUS: float = 92.0
 
 var diag_line: String = ""
 var dbg_player: Node3D = null
 var _diag_path: String = ""  # cached ONCE (was computed every frame - FREEZE!)
 var _redraw_acc: float = 0.0  # v51: throttled redraw (was every frame!)
+var _ref_timer: float = 0.0  # v53: cached refs refresh timer
+var _cam_ref: Camera3D = null  # v53: cached camera (NO lookups in _draw!)
+var _ball_ref: RigidBody3D = null  # v53: cached ball
+var _frame_ms: float = 0.0  # v53: frame cost shown in the MCP line
 var _mcp_on: bool = false  # v52: MCP OFF - clean game! Triple-tap badge brings it back.
 var _badge_taps: int = 0
 var _badge_tap_t: float = 0.0
@@ -43,9 +47,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# v51 LIGHT: redraw at ~15Hz instead of every frame (the MCP debug made
 	# per-frame redraws heavy = the freeze the user reported).
+	# v53: cache refs at 1Hz (group lookups inside _draw were part of the load)
+	_ref_timer += delta
+	if _ref_timer > 1.0:
+		_ref_timer = 0.0
+		_cam_ref = get_tree().get_first_node_in_group("game_camera") as Camera3D
+		_ball_ref = get_tree().get_first_node_in_group("ball") as RigidBody3D
+		if dbg_player == null or not is_instance_valid(dbg_player):
+			dbg_player = get_tree().get_first_node_in_group("player")
+	# v53 LIGHT: redraw at 5Hz while MCP is on (15Hz still froze the phone!)
 	_redraw_acc += delta
-	if _redraw_acc >= 0.066:
+	var interval: float = 0.2 if _mcp_on else 0.1
+	if _redraw_acc >= interval:
 		_redraw_acc = 0.0
+		_frame_ms = delta * 1000.0
 		queue_redraw()
 	# v51: triple-tap timer for the MCP overlay kill switch.
 	if _badge_taps > 0:
@@ -149,14 +164,15 @@ func _draw_mcp_debug(font: Font) -> void:
 		draw_string(font, Vector2(18.0, 96.0), "MCP: OFF (triple-tap badge)",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.7, 0.4, 0.9))
 		return
+	# v53: use CACHED refs only - zero lookups in _draw (the freeze fix!)
 	if dbg_player == null or not is_instance_valid(dbg_player):
-		dbg_player = get_tree().get_first_node_in_group("player")
-	if dbg_player == null:
 		return
-	var cam := get_tree().get_first_node_in_group("game_camera") as Camera3D
-	if cam == null:
+	var cam: Camera3D = _cam_ref
+	if cam == null or not is_instance_valid(cam):
 		return
-	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
+	var ball: RigidBody3D = _ball_ref
+	if ball != null and not is_instance_valid(ball):
+		ball = null
 	var pl: Node3D = dbg_player
 	# live numbers panel (top-left)
 	var lines: String = ""
@@ -177,7 +193,7 @@ func _draw_mcp_debug(font: Font) -> void:
 	if pl is CharacterBody3D:
 		var cb: CharacterBody3D = pl
 		speed = Vector2(cb.velocity.x, cb.velocity.z).length()
-	lines = "MCP | run:%.1f ballv:%.1f dist:%.2f kicks:%d" % [speed, ball_speed, bdist, kicks]
+	lines = "MCP | run:%.1f ballv:%.1f dist:%.2f kicks:%d ms:%.0f" % [speed, ball_speed, bdist, kicks, _frame_ms]
 	draw_string(font, Vector2(18.0, 96.0), lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
 			Color(0.4, 1.0, 0.9, 0.95))
 	# Show the FULL diag.txt path on screen (cached once - cheap!)

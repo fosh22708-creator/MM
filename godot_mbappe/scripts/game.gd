@@ -129,21 +129,11 @@ func _kill_line_shimmer() -> void:
 	print("[Visuals] shimmer recipe v32: aniso 4x + viewport bias 0.25 + fsr sharpness 0.7")
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	_update_net_ripples()
-	# v52: MCP report writer DISABLED - clean light game (set true to debug).
-	var mcp_report_on: bool = false
-	_diag_timer += delta
-	if mcp_report_on and _diag_timer > 5.0:
-		_diag_timer = 0.0
-		var pl := get_tree().get_first_node_in_group("player")
-		if pl != null and pl.has_method("write_diag_report"):
-			pl.call("write_diag_report")
-		var pl2 := get_tree().get_first_node_in_group("player")
-		if pl2 != null:
-			var cur: float = pl2.get("debug_kick_flash")
-			if cur != null and cur > 0.0:
-				pl2.set("debug_kick_flash", maxf(cur - delta, 0.0))
+	# v53: NO periodic file writes AT ALL (writing diag.txt every few seconds
+	# BLOCKED the main thread on Android storage = the REAL freeze!).
+	# The report is now written ONCE when the MCP is toggled ON (triple-tap).
 
 
 func _update_net_ripples() -> void:

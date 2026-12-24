@@ -19,7 +19,6 @@ var _last_step: int = -1  # v48: foot-synced dribble step tracking
 var _kick_count: int = 0  # v49: MCP-screen diagnostics
 var _debug_target: Vector3 = Vector3.ZERO  # where the ball SHOULD be (green ring)
 var _debug_kick_flash: float = 0.0  # foot-kick flash timer
-var _debug_kick_spot: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -118,95 +117,90 @@ func _process(_delta: float) -> void:
 		(blob as Node3D).global_position = Vector3(it.origin.x, 0.035, it.origin.z)
 
 
-func _dribble_ball(_delta: float) -> void:
-	# v48 REAL FOOT DRIBBLE (الرجلين تضربان الكرة فعلياً - بحث محترفين):
-	# pronane/c_games "dribble touches in sync with the feet - the leg meets
-	# the ball" (eFootball 27 / FC 25 standard); koachfootball "touch it
-	# almost every step, ALTERNATING LEFT AND RIGHT"; Journal of Sports
-	# Sciences "faster players have higher foot-ball cadence (2.3-3.0/s)".
-	# The ball is moved by REAL alternating foot kicks synced to the run
-	# cycle - no more magical force-gliding, no more bouncing around!
-	var ball := get_tree().get_first_node_in_group("ball")
-	if not (ball is RigidBody3D):
+func _dribble_ball(delta: float) -> void:
+	# v54 "PES REAL SYSTEM" (how Konami/eFootball actually do it):
+	# WHILE DRIBBLING the ball is KINEMATIC - its position is COMPUTED every
+	# frame right at the dribbling foot, moving WITH the run cycle. NO spring
+	# forces, NO kick impulses, NO oscillation - the ball GLUES under the feet.
+	# Physics (the approved v46 feel) takes over ONLY when the ball is lost.
+	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
+	if ball == null:
 		return
 	var b: RigidBody3D = ball
-	var speed: float = Vector2(velocity.x, velocity.z).length()
 	var to_ball: Vector3 = b.global_position - global_position
 	to_ball.y = 0.0
 	var dist: float = to_ball.length()
-	var fwd := Vector3(_model_pivot.global_transform.basis.z.x, 0.0,
-			_model_pivot.global_transform.basis.z.z).normalized()
-	var side := Vector3(-fwd.z, 0.0, fwd.x)
-	if speed < 0.4:
-		# v50 STANDING = CALM: the ball must SIT STILL at the feet (the diag
-		# report proved the old spring force kept it rolling at 0.37 m/s!).
-		# PRO REST RULE (minigolf ball research): deadzone - force ONLY if
-		# the ball drifted away, and NEVER wake a nearly-resting ball.
-		var foot_spot: Vector3 = global_position + fwd * 0.22 + side * 0.10
-		foot_spot.y = b.global_position.y
-		_debug_target = foot_spot  # green ring shows the REAL target now
-		if dist < 1.2:
-			var pull_idle: Vector3 = foot_spot - b.global_position
-			var gap: float = pull_idle.length()
-			var bspeed: float = Vector2(b.linear_velocity.x, b.linear_velocity.z).length()
-			# Only correct REAL drift (> 0.18m) and only when slow - then
-			# release and let the ball sleep. No spring, no oscillation!
-			if gap > 0.18 and bspeed < 0.6:
-				b.apply_central_force(pull_idle.normalized() * 3.5)
-			# else: hands off - the ball settles by itself (grass damping)
+	var speed: float = Vector2(velocity.x, velocity.z).length()
+	# v56 FIX (proven by user's screenshot!): the body (CharacterBody3D)
+	# NEVER ROTATES - only the model pivot turns! transform.basis.z was a
+	# CONSTANT world axis = the ball was placed behind-right of the player!
+	# Real forward: RUNNING = the movement direction (velocity!),
+	# STANDING = where the model actually faces (it faces +Z natively).
+	var fwd: Vector3 = Vector3(0.0, 0.0, 1.0)
+	if speed > 0.35:
+		fwd = Vector3(velocity.x, 0.0, velocity.z).normalized()
+	elif _model_pivot != null:
+		fwd = _model_pivot.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length() > 0.01:
+			fwd = fwd.normalized()
+	# right-hand vector of the facing direction (correct for ANY direction!)
+	var side: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
+
+	# LOST BALL -> real physics (v46 approved) until we get close again
+	if dist > 1.35:
+		if b.freeze:
+			b.freeze = false
+			b.sleeping = false
 		return
-	if dist > 0.95:
-		return  # too far to reach - the ball is away (real football!)
-	# Sync the touches to the RUN CYCLE - every step = ONE real foot kick!
-	if _anim != null and _anim.current_animation_length > 0.01:
+
+	# --- THE PES DRIBBLE PATH (computed position, not forces!) ---
+	# Foot cycle: alternate left/right in sync with the run animation.
+	var foot_sign: float = 1.0
+	var bounce: float = 0.0
+	if _anim != null and _anim.is_playing() and speed >= 0.35:
 		var clip_len: float = _anim.current_animation_length
-		var phase: float = fmod(_anim.current_animation_position, clip_len)
-		var step: int = int(phase / (clip_len * 0.5))  # two steps per cycle
-		if step != _last_step:
-			_last_step = step
-			_foot_kick(b, fwd, side, step, speed)
-	# Tiny safety guidance ONLY (the real KICKS move the ball, not magic):
-	var lead: float = clampf(0.22 + speed * 0.05, 0.22, 0.36)
-	var target: Vector3 = global_position + fwd * lead + side * 0.05
-	target.y = b.global_position.y
-	var pull: Vector3 = target - b.global_position
-	# v50: deadzone guidance - only correct real drift, gentle (no spring!)
-	if pull.length() > 0.12 and dist < 0.95:
-		b.apply_central_force(pull.normalized() * 1.8)
-	b.sleeping = false
-	_debug_target = target  # v49: MCP-screen - remember the ideal ball spot
+		if clip_len > 0.01:
+			var phase: float = fmod(_anim.current_animation_position, clip_len)
+			var step: float = phase / (clip_len * 0.5)  # 0..2 per run cycle
+			foot_sign = 1.0 if int(step) % 2 == 0 else -1.0
+			# tiny natural roll-bounce inside each step (PES ball "tap" feel)
+			var step_frac: float = fmod(step, 1.0)
+			bounce = absf(sin(step_frac * PI)) * 0.035  # max 3.5cm hop - rolls, never flies!
+	else:
+		foot_sign = 1.0  # standing: ball rests at the RIGHT foot
 
+	# Ball position = right under the dribbling foot + small forward lead
+	# v57 PES dribble: ball runs CLEARLY IN FRONT of the running player
+	# (user: "من اركض تصير الكره امام الرجل او مثل بيس") - PES leads ~0.4-0.6m!
+	var lead: float = clampf(0.28 + speed * 0.09, 0.28, 0.62)
+	var side_off: float = 0.13 * foot_sign
+	var target: Vector3 = global_position + fwd * lead + side * side_off
+	# standing: ball rests right IN FRONT of the right foot (PES look)
+	if speed < 0.35:
+		target = global_position + fwd * 0.26 + side * 0.11
 
-func _foot_kick(b: RigidBody3D, fwd: Vector3, side: Vector3, step: int,
-		speed: float) -> void:
-	# ONE real foot kick - alternating RIGHT and LEFT foot (بقدمين!):
-	var foot_sign: float = 1.0 if step == 0 else -1.0  # right foot, left foot
-	var lead: float = clampf(0.22 + speed * 0.05, 0.22, 0.36)
-	var spot: Vector3 = global_position + fwd * lead + side * (0.12 * foot_sign)
-	spot.y = b.global_position.y
-	var kick_dir: Vector3 = spot - b.global_position
-	kick_dir.y = 0.0
-	if kick_dir.length() < 0.03:
-		kick_dir = fwd + side * (0.12 * foot_sign)
-	kick_dir = kick_dir.normalized()
-	var power: float = (0.75 + speed * 0.75) * b.mass  # v50: CALMER kicks - roll, don't pop!
-	b.apply_central_impulse(kick_dir * power + Vector3(0.0, 0.02 * b.mass, 0.0))
-	_kick_count += 1  # v49: MCP-screen diagnostics
-	_debug_kick_flash = 0.18  # flash a ring at the kicking spot
-	_debug_kick_spot = spot
-	# Rolling spin from the kick so it rolls visibly (not slides):
-	var roll_dir := Vector3(b.linear_velocity.x, 0.0, b.linear_velocity.z)
-	if roll_dir.length() > 0.05:
-		roll_dir = roll_dir.normalized()
-		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.0)
-	# v50: never let a kick launch the ball faster than the player + 2.5
-	var flat := Vector2(b.linear_velocity.x, b.linear_velocity.z)
-	var cap: float = maxf(speed + 2.5, 3.0)
-	if flat.length() > cap:
-		flat = flat.normalized() * cap
-		b.linear_velocity.x = flat.x
-		b.linear_velocity.z = flat.y
-	b.sleeping = false
+	# Take control of the ball (kinematic while dribbling!)
+	if not b.freeze:
+		b.freeze = true
+
+	# Smooth crisp follow (fast lerp = PES glue feel, no lag, no overshoot)
+	var flat_cur: Vector3 = b.global_position
+	flat_cur.y = 0.0
+	var flat_tgt: Vector3 = target
+	flat_tgt.y = 0.0
+	var follow: float = 14.0 if speed >= 0.35 else 6.0
+	var new_pos: Vector3 = flat_cur.lerp(flat_tgt, clampf(delta * follow, 0.0, 1.0))
+	var moved: float = (new_pos - flat_cur).length()
+	# roll the ball visually as it moves (rotation from travel direction)
+	if moved > 0.0005:
+		var dir: Vector3 = (new_pos - flat_cur).normalized()
+		var axis: Vector3 = Vector3(dir.z, 0.0, -dir.x)
+		b.global_rotate(axis, moved / 0.14)  # v57 ball radius 0.14 -> true rolling
+	b.global_position = Vector3(new_pos.x, 0.14 + bounce, new_pos.z)
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+
 
 
 func write_diag_report() -> void:
@@ -239,7 +233,7 @@ func write_diag_report() -> void:
 		"ball velocity: (%.2f, %.2f, %.2f) | speed: %.2f m/s" % [bvel.x, bvel.y, bvel.z, bvel.length()],
 		"ball distance to player: %.2f m" % bdist,
 		"ideal ball target: (%.2f, %.2f, %.2f)" % [_debug_target.x, _debug_target.y, _debug_target.z],
-		"foot kicks total: %d" % _kick_count,
+		"foot kicks total: (v54 kinematic)",
 		"anim state: %s | clip: %s | pos: %.2f/%.2f" % [_anim_state, anim_name, anim_pos, anim_len],
 		"anim clips: %s" % (str(_anim.get_animation_list()) if _anim != null else "none"),
 	]

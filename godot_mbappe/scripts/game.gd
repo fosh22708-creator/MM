@@ -3,7 +3,7 @@ extends Node3D
 # enlarge the in-game ball for visibility - soccergaming.com "the ball looks
 # big relative to the player's body model is because EA wants it that way",
 # reddit FIFA "it looks tiny compared to TV")
-const BALL_RADIUS: float = 0.18
+const BALL_RADIUS: float = 0.14  # v57: PES-verified size (28cm diameter - real 22cm + readability, was a huge 36cm!)
 var _diag_timer: float = 0.0
 ## Bootstrap: registers PC keyboard bindings (the game itself is touch-first),
 ## sets stadium lighting/graphics, hides the crowd for performance,

@@ -37,6 +37,12 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _load_sprint_tex() -> void:
+	# Reload the sprint button texture live (AI Link payloads use this).
+	_tex_sprint = _load_png("res://ui/sprint_button.png")
+	queue_redraw()
+
+
 func set_textures(base: Texture2D, knob: Texture2D) -> void:
 	_tex_base = base
 	_tex_knob = knob

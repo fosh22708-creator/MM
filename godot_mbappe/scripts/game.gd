@@ -69,7 +69,9 @@ func _fix_stadium() -> void:
 	_add_goal_nets()
 	_add_net_colliders()
 	_add_goal_colliders()
-	print("[Visuals] PRO physics v41: solid reactive nets + solid posts + pitch barrier (ball removed)")
+	_add_ball()
+	_place_kickoff()
+	print("[Visuals] PRO dribble v43: PES2021 ball at center + kickoff + dribble + sprint button")
 
 
 func _fix_ground_collider() -> void:
@@ -279,6 +281,64 @@ func _add_goal_colliders() -> void:
 			body.add_child(rs)
 		root.add_child(body)
 	print("[Visuals] iron posts + crossbar solid (no clipping)")
+
+
+func _add_ball() -> void:
+	# PES 2021 official ball model (ball017.glb, r=0.1096m = IFAB Law 2
+	# size-5). Standalone RigidBody3D + continuous_cd (pro rule from
+	# godot-genre-sports: never tunnels through posts or the net).
+	if get_node_or_null("Ball") != null:
+		return
+	var ball := RigidBody3D.new()
+	ball.name = "Ball"
+	ball.mass = 0.43
+	ball.collision_layer = 2  # the player is not blocked by it (pro trick)
+	ball.collision_mask = 5   # ground(1) + walls(4) + goal colliders(1)
+	ball.continuous_cd = true
+	ball.can_sleep = false
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.55
+	pm.friction = 0.5
+	ball.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.11
+	cs.shape = sph
+	ball.add_child(cs)
+	var model := _load_glb("res://models/ball017.glb")
+	if model != null:
+		ball.add_child(model)
+	else:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.11
+		sm.height = 0.22
+		mi.mesh = sm
+		ball.add_child(mi)
+	ball.position = Vector3(0.0, 0.11, 0.0)  # center spot (kickoff)
+	ball.add_to_group("ball")
+	add_child(ball)
+	print("[Visuals] PES2021 ball placed at the center spot")
+
+
+func _load_glb(path: String) -> Node3D:
+	# Runtime GLB load (works without editor import - AI Link safe).
+	var abs_path := ProjectSettings.globalize_path(path)
+	if not FileAccess.file_exists(abs_path):
+		return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var err := doc.append_from_file(abs_path, state)
+	if err != OK:
+		return null
+	return doc.generate_scene(state)
+
+
+func _place_kickoff() -> void:
+	# PES kickoff: Mbappe stands at the center spot, ball right at his feet.
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl is Node3D:
+		(pl as Node3D).global_position = Vector3(0.0, 0.0, -0.55)
 
 
 func _add_goal_nets() -> void:

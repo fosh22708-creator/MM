@@ -7,12 +7,17 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v42 - Fine Cords"
+const VERSION_BADGE := "PES v43 - Pro Dribble"
+const SPRINT_RADIUS: float = 92.0
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
 var _joy_center: Vector2 = Vector2.ZERO
 var _swipe_id: int = -1
+var _sprint_id: int = -1
+var _sprint_pressed: bool = false
+var _sprint_rect: Rect2 = Rect2()
+var _tex_sprint: Texture2D
 
 var _ui: float = 1.0
 var _tex_base: Texture2D
@@ -22,6 +27,7 @@ var _tex_knob: Texture2D
 func _ready() -> void:
 	_tex_base = _load_png("res://textures/joy_base.png")
 	_tex_knob = _load_png("res://textures/joy_knob.png")
+	_tex_sprint = _load_png("res://ui/sprint_button.png")
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
 
@@ -48,6 +54,10 @@ func _update_layout() -> void:
 	_ui = clampf(size.y / 720.0, 0.75, 1.7)
 	# Fixed base near the bottom-left corner (PES position).
 	_joy_center = Vector2(175.0 * _ui, size.y - 175.0 * _ui)
+	# The ONE button: انطلاق (sprint) - bottom-right, the exact PES Dash position.
+	var sr: float = SPRINT_RADIUS * _ui
+	_sprint_rect = Rect2(Vector2(size.x - sr * 2.0 - 60.0 * _ui,
+			size.y - sr * 2.0 - 60.0 * _ui), Vector2(sr, sr) * 2.0)
 	queue_redraw()
 
 
@@ -80,12 +90,33 @@ func _draw() -> void:
 	else:
 		draw_circle(knob_pos, k, Color(1.0, 1.0, 1.0, 0.50))
 		draw_arc(knob_pos, k, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.95), 2.5)
+	# --- انطلاق (sprint) button - the ONLY button, PES Dash position ---
+	var sp_center: Vector2 = _sprint_rect.get_center()
+	var sp_r: float = SPRINT_RADIUS * _ui
+	var sp_scale: float = 0.90 if _sprint_pressed else 1.0
+	if _tex_sprint != null:
+		var sr2: float = sp_r * sp_scale
+		draw_texture_rect(_tex_sprint,
+				Rect2(sp_center - Vector2(sr2, sr2), Vector2(sr2, sr2) * 2.0),
+				false, Color(1.0, 1.0, 1.0, 0.97 if _sprint_pressed else 0.90))
+	else:
+		draw_circle(sp_center, sp_r * sp_scale, Color(0.25, 0.27, 0.3, 0.8))
+		draw_arc(sp_center, sp_r * sp_scale, 0.0, TAU, 64, Color(0.85, 0.87, 0.9, 0.9), 3.0)
+	if _sprint_pressed:
+		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
+				Color(1.0, 1.0, 1.0, 0.35), 2.0)
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if event.position.x < size.x * 0.5:
+			if _sprint_rect.has_point(event.position) and _sprint_id == -1:
+				# The انطلاق button takes priority - HOLD = MAXIMUM speed!
+				_sprint_id = event.index
+				_sprint_pressed = true
+				_set_sprint(true)
+				queue_redraw()
+			elif event.position.x < size.x * 0.5:
 				# LEFT half: FIXED PES joystick (player movement).
 				if _joy_id == -1:
 					_joy_id = event.index
@@ -96,7 +127,12 @@ func _input(event: InputEvent) -> void:
 				if _swipe_id == -1:
 					_swipe_id = event.index
 		else:
-			if event.index == _joy_id:
+			if event.index == _sprint_id:
+				_sprint_id = -1
+				_sprint_pressed = false
+				_set_sprint(false)
+				queue_redraw()
+			elif event.index == _joy_id:
 				_joy_id = -1
 				_joy_vec = Vector2.ZERO
 				_set_move_actions(Vector2.ZERO)
@@ -119,6 +155,12 @@ func _update_joy(pos: Vector2) -> void:
 	_joy_vec = ((pos - _joy_center) / (JOY_RADIUS * _ui)).limit_length(1.0)
 	_set_move_actions(_joy_vec)
 	queue_redraw()
+
+
+func _set_sprint(on: bool) -> void:
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl != null:
+		pl.set("_sprint_held", on)
 
 
 func _set_move_actions(v: Vector2) -> void:

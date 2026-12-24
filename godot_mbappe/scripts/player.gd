@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 @export var walk_speed: float = 2.2
 @export var sprint_speed: float = 5.0
+@export var fast_run_speed: float = 5.5  # maximum - only while انطلاق held
 @export var acceleration: float = 14.0
 @export var rotation_speed: float = 12.0
 @export var gravity: float = 22.0
@@ -12,6 +13,9 @@ extends CharacterBody3D
 var _anim: AnimationPlayer = null
 var _model_pivot: Node3D = null
 var _input_vec: Vector2 = Vector2.ZERO
+var _sprint_held: bool = false  # hold the انطلاق button = maximum speed
+var _anim_state: String = ""
+var _dribble_cd: float = 0.0
 
 
 func _ready() -> void:
@@ -24,8 +28,17 @@ func _ready() -> void:
 	if _anim.has_animation("Run"):
 		var clip := _anim.get_animation("Run")
 		clip.loop_mode = Animation.LOOP_LINEAR  # guarantee a looping run cycle
+	# v43: the game OPENS with the standing animation (تنطيط واقف).
+	if _anim.has_animation("Dribble_Stand"):
+		var idle_clip := _anim.get_animation("Dribble_Stand")
+		idle_clip.loop_mode = Animation.LOOP_LINEAR  # clip name says loop
+		_anim.play("Dribble_Stand")
+		_anim.speed_scale = 1.0
+		_anim_state = "Dribble_Stand"
+	elif _anim.has_animation("Run"):
 		_anim.play("Run")
-		_anim.speed_scale = 0.15
+		_anim.speed_scale = 0.12
+		_anim_state = "RunIdle"
 	else:
 		var clips := _anim.get_animation_list()
 		push_warning("[MbappeRunner] 'Run' clip missing: %s" % str(clips))
@@ -61,9 +74,12 @@ func _physics_process(delta: float) -> void:
 		right = right.normalized()
 		dir = (forward * (-_input_vec.y) + right * _input_vec.x).normalized()
 
-	# PES-style analog speed: gentle jog at light push, full sprint at full push.
+	# v43 pro speed model: the stick gives a natural proportional jog
+	# (الركض البطيء), the انطلاق button HELD = MAXIMUM speed (PES Mobile
+	# Dash pattern). Animations always play at natural 1.0x - never sped up.
 	var push := clampf(_input_vec.length(), 0.0, 1.0)
-	var target_speed := lerpf(walk_speed, sprint_speed, push)
+	var max_speed: float = fast_run_speed if _sprint_held else walk_speed
+	var target_speed: float = max_speed * push
 	var target_vel := dir * target_speed
 	var blend := 1.0 - exp(-acceleration * delta)
 	velocity.x = lerpf(velocity.x, target_vel.x, blend)
@@ -82,6 +98,7 @@ func _physics_process(delta: float) -> void:
 		var weight := 1.0 - exp(-rotation_speed * delta)
 		_model_pivot.rotation.y = lerp_angle(_model_pivot.rotation.y, target_yaw, weight)
 
+	_dribble_ball(delta)
 	_update_animation()
 
 
@@ -94,15 +111,84 @@ func _process(_delta: float) -> void:
 		(blob as Node3D).global_position = Vector3(it.origin.x, 0.035, it.origin.z)
 
 
+func _dribble_ball(delta: float) -> void:
+	# Pro dribble (researched - FIFA-27 / godot-genre-sports): the ball is a
+	# FREE RigidBody3D nudged toward a target point ahead of the feet on a
+	# cadence - it runs ahead and you catch up. It NEVER sticks to the feet.
+	var ball := get_tree().get_first_node_in_group("ball")
+	if not (ball is RigidBody3D):
+		return
+	var b: RigidBody3D = ball
+	var speed: float = Vector2(velocity.x, velocity.z).length()
+	_dribble_cd -= delta
+	var to_ball: Vector3 = b.global_position - global_position
+	to_ball.y = 0.0
+	var dist: float = to_ball.length()
+	if speed < 0.4 or dist > 2.5:
+		return  # standing, or the ball got away - it rolls freely (real!)
+	if _dribble_cd > 0.0:
+		return
+	_dribble_cd = 0.16  # cadence between nudges
+	var fwd := Vector3(_model_pivot.global_transform.basis.z.x, 0.0,
+			_model_pivot.global_transform.basis.z.z).normalized()
+	var lead: float = clampf(0.35 + speed * 0.12, 0.35, 0.9)  # ball runs ahead
+	# Alternate feet: a slight side-to-side weave while dribbling.
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var weave: float = sin(Time.get_ticks_msec() / 160.0) * 0.10
+	var target: Vector3 = global_position + fwd * lead + side * weave
+	target.y = b.global_position.y
+	var pull: Vector3 = target - b.global_position
+	var nudge: Vector3 = pull * 9.0 + fwd * speed * 0.6
+	b.apply_central_impulse(nudge * b.mass * 0.16)
+
+
+func _set_loop(clip_name: String) -> void:
+	var clip := _anim.get_animation(clip_name)
+	if clip != null:
+		clip.loop_mode = Animation.LOOP_LINEAR
+
+
 func _update_animation() -> void:
+	# Pro animation state machine (researched: playableworkshop.com /
+	# mocaponline.com): idle when stationary, slow run on the stick, FAST
+	# run while the انطلاق button is held - all transitions blended 0.25s.
 	if _anim == null:
 		return
-	var speed := Vector2(velocity.x, velocity.z).length()
+	var speed: float = Vector2(velocity.x, velocity.z).length()
+	var target_state: String
+	if speed < 0.35:
+		target_state = "IDLE"
+	elif _sprint_held:
+		target_state = "FAST"
+	else:
+		target_state = "SLOW"
+	var clip_name: String = ""
+	match target_state:
+		"IDLE":
+			if _anim.has_animation("Dribble_Stand"):
+				clip_name = "Dribble_Stand"
+		"SLOW":
+			if _anim.has_animation("Run_Slow"):
+				clip_name = "Run_Slow"
+		"FAST":
+			if _anim.has_animation("Run_Fast"):
+				clip_name = "Run_Fast"
+	if clip_name != "":
+		# Full PES state machine (clips present): blended, natural pace.
+		if _anim_state != target_state or _anim.current_animation != clip_name:
+			_set_loop(clip_name)
+			_anim.play(clip_name, 0.25)
+			_anim.speed_scale = 1.0
+			_anim_state = target_state
+		return
+	_anim_state = target_state
+	# Fallback until the PES clips arrive (original natural-pace Run logic).
 	if speed > 0.3:
 		if not _anim.is_playing():
 			_anim.play("Run")
-		# Never faster than the original mocap (1.0 = natural pace, no speed-up).
-		_anim.speed_scale = clampf(speed / sprint_speed, 0.5, 1.0)
+		_anim.speed_scale = clampf(speed / fast_run_speed, 0.5, 1.0)
+	elif _anim.has_animation("Dribble_Stand"):
+		_set_loop("Dribble_Stand")
+		_anim.play("Dribble_Stand", 0.25)
 	else:
-		# Gentle in-place jog when idle (the model has no idle clip).
 		_anim.speed_scale = 0.12

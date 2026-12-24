@@ -173,14 +173,14 @@ func _dribble_ball(delta: float) -> void:
 	# Ball position = right under the dribbling foot + small forward lead
 	# v57 PES dribble: ball runs CLEARLY IN FRONT of the running player
 	# (user: "من اركض تصير الكره امام الرجل او مثل بيس") - PES leads ~0.4-0.6m!
-	var lead: float = clampf(0.28 + speed * 0.09, 0.28, 0.62)
+	var lead: float = clampf(0.38 + speed * 0.10, 0.38, 0.72)  # v59: a little MORE forward!
 	# v58 CENTERED (user: "ملتصقه قليلا في الرجل بعدها خليها في النص"):
 	# NO more glue to the leg - the ball rolls DEAD CENTER in front!
 	var side_off: float = 0.0  # dead center - NOT stuck to the leg!
 	var target: Vector3 = global_position + fwd * lead + side * side_off
 	# v58 standing: ball rests CENTERED in front (not glued to the leg!)
 	if speed < 0.35:
-		target = global_position + fwd * 0.26  # dead center in front!
+		target = global_position + fwd * 0.34  # v59: a little MORE forward (standing too)!
 
 	# Take control of the ball (kinematic while dribbling!)
 	if not b.freeze:

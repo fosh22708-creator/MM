@@ -67,7 +67,7 @@ func _fix_stadium() -> void:
 			spring.collision_mask = 0
 	_add_blob_shadow()
 	_add_goal_nets()
-	print("[Visuals] stadium fixes v35: PES-style hexagonal nets, no tremor, no shimmer")
+	print("[Visuals] stadium fixes v36: PES nets REBUILT (stale-node fix), no tremor, no shimmer")
 
 
 func _fix_ground_collider() -> void:
@@ -120,8 +120,13 @@ func _kill_line_shimmer() -> void:
 func _add_goal_nets() -> void:
 	# Professional goal nets fitted to the exact stadium frame geometry:
 	# mouth at x=+-52.5 (7.32 x 2.44 m), net support frame at x=+-55.5.
-	if get_node_or_null("GoalNets") != null:
-		return
+	# IMPORTANT: remove_child BEFORE queue_free - queue_free is deferred,
+	# so without this the old dying node would still be found and the
+	# new nets would never be built (the "invisible net" bug!).
+	var old_nets := get_node_or_null("GoalNets")
+	if old_nets != null:
+		remove_child(old_nets)
+		old_nets.queue_free()
 	var nets := Node3D.new()
 	nets.name = "GoalNets"
 	add_child(nets)

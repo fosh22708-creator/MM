@@ -160,6 +160,10 @@ func _draw_mcp_debug(font: Font) -> void:
 	lines = "MCP | run:%.1f ballv:%.1f dist:%.2f kicks:%d" % [speed, ball_speed, bdist, kicks]
 	draw_string(font, Vector2(18.0, 96.0), lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
 			Color(0.4, 1.0, 0.9, 0.95))
+	# Show the FULL diag.txt path on screen (so you find it instantly!)
+	var diag_path: String = ProjectSettings.globalize_path("res://diag.txt")
+	draw_string(font, Vector2(18.0, 122.0), "diag: " + diag_path,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.95, 1.0, 0.9))
 	if ball != null:
 		var bpos: Vector3 = ball.global_position
 		var bscr: Vector2 = cam.unproject_position(bpos)

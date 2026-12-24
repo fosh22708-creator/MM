@@ -7,10 +7,11 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v48 - Real Foot Dribble"
+const VERSION_BADGE := "PES v49 - MCP Screen Debug"
 const SPRINT_RADIUS: float = 92.0
 
 var diag_line: String = ""
+var dbg_player: Node3D = null
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
 var _joy_center: Vector2 = Vector2.ZERO
@@ -120,6 +121,68 @@ func _draw() -> void:
 	if diag_line != "":
 		draw_string(font, Vector2(18.0, 66.0), diag_line,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.9, 0.4, 0.95))
+	_draw_mcp_debug(font)
+
+
+func _draw_mcp_debug(font: Font) -> void:
+	# v49 "MCP screen": VISUAL physics debug drawn right on the game screen.
+	# GREEN ring = where the ball SHOULD be (the dribble target).
+	# BLUE line = the ball's real velocity. RED ring = the ball itself.
+	# YELLOW ring flash = the moment a foot kicked the ball.
+	if dbg_player == null or not is_instance_valid(dbg_player):
+		dbg_player = get_tree().get_first_node_in_group("player")
+	if dbg_player == null:
+		return
+	var cam := get_tree().get_first_node_in_group("game_camera") as Camera3D
+	if cam == null:
+		return
+	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
+	var pl: Node3D = dbg_player
+	# live numbers panel (top-left)
+	var lines: String = ""
+	var speed: float = 0.0
+	var ball_speed: float = 0.0
+	var bdist: float = -1.0
+	var kicks: int = 0
+	var target: Vector3 = pl.global_position
+	if pl.get("_debug_target") != null:
+		target = pl.get("_debug_target")
+	if pl.get("_kick_count") != null:
+		kicks = pl.get("_kick_count")
+	if ball != null:
+		ball_speed = ball.linear_velocity.length()
+		var d: Vector3 = ball.global_position - pl.global_position
+		d.y = 0.0
+		bdist = d.length()
+	if pl is CharacterBody3D:
+		var cb: CharacterBody3D = pl
+		speed = Vector2(cb.velocity.x, cb.velocity.z).length()
+	lines = "MCP | run:%.1f ballv:%.1f dist:%.2f kicks:%d" % [speed, ball_speed, bdist, kicks]
+	draw_string(font, Vector2(18.0, 96.0), lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
+			Color(0.4, 1.0, 0.9, 0.95))
+	if ball != null:
+		var bpos: Vector3 = ball.global_position
+		var bscr: Vector2 = cam.unproject_position(bpos)
+		if not cam.is_position_behind(bpos):
+			# RED ring = where the ball ACTUALLY is
+			draw_arc(bscr, 26.0, 0.0, TAU, 32, Color(1.0, 0.3, 0.3, 0.9), 3.0)
+			# BLUE line = real velocity direction/length (x0.35s preview)
+			var vel: Vector3 = ball.linear_velocity * 0.35
+			var vscr: Vector2 = cam.unproject_position(bpos + vel)
+			draw_line(bscr, vscr, Color(0.4, 0.6, 1.0, 0.95), 3.0)
+	# GREEN ring = where the ball SHOULD be (dribble target)
+	if not cam.is_position_behind(target):
+		var tscr: Vector2 = cam.unproject_position(target)
+		draw_arc(tscr, 20.0, 0.0, TAU, 32, Color(0.3, 1.0, 0.4, 0.9), 3.0)
+		draw_line(tscr - Vector2(8, 0), tscr + Vector2(8, 0), Color(0.3, 1.0, 0.4, 0.9), 2.0)
+		draw_line(tscr - Vector2(0, 8), tscr + Vector2(0, 8), Color(0.3, 1.0, 0.4, 0.9), 2.0)
+	# YELLOW flash = the moment a foot kicked the ball
+	if pl.get("_debug_kick_flash") != null and pl.get("_debug_kick_flash") > 0.0:
+		var kspot: Vector3 = pl.get("_debug_kick_spot")
+		if not cam.is_position_behind(kspot):
+			var kscr: Vector2 = cam.unproject_position(kspot)
+			var f: float = pl.debug_kick_flash / 0.18
+			draw_arc(kscr, 34.0 * f + 10.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.2, f), 4.0)
 
 
 func _input(event: InputEvent) -> void:

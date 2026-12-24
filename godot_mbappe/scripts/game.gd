@@ -4,6 +4,7 @@ extends Node3D
 # big relative to the player's body model is because EA wants it that way",
 # reddit FIFA "it looks tiny compared to TV")
 const BALL_RADIUS: float = 0.18
+var _diag_timer: float = 0.0
 ## Bootstrap: registers PC keyboard bindings (the game itself is touch-first),
 ## sets stadium lighting/graphics, hides the crowd for performance,
 ## and runs a smoke test when launched with `-- --smoke`.
@@ -77,6 +78,7 @@ func _fix_stadium() -> void:
 	_add_ball()
 	_place_kickoff()
 	_upgrade_player_model()
+	set_process(true)  # v49: MCP screen - periodic diag.txt writer
 	print("[Visuals] v44 ALL 46 MOVES: idle Dribble_Stand + slow Run + fast Run_Fast + 43 more")
 
 
@@ -127,8 +129,20 @@ func _kill_line_shimmer() -> void:
 	print("[Visuals] shimmer recipe v32: aniso 4x + viewport bias 0.25 + fsr sharpness 0.7")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_net_ripples()
+	# v49 "MCP screen": write the live text report every 2 seconds.
+	_diag_timer += delta
+	if _diag_timer > 2.0:
+		_diag_timer = 0.0
+		var pl := get_tree().get_first_node_in_group("player")
+		if pl != null and pl.has_method("write_diag_report"):
+			pl.call("write_diag_report")
+		var pl2 := get_tree().get_first_node_in_group("player")
+		if pl2 != null:
+			var cur: float = pl2.get("debug_kick_flash")
+			if cur != null and cur > 0.0:
+				pl2.set("debug_kick_flash", maxf(cur - delta, 0.0))
 
 
 func _update_net_ripples() -> void:

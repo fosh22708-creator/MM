@@ -16,6 +16,10 @@ var _input_vec: Vector2 = Vector2.ZERO
 var _sprint_held: bool = false  # hold the انطلاق button = maximum speed
 var _anim_state: String = ""
 var _last_step: int = -1  # v48: foot-synced dribble step tracking
+var _kick_count: int = 0  # v49: MCP-screen diagnostics
+var _debug_target: Vector3 = Vector3.ZERO  # where the ball SHOULD be (green ring)
+var _debug_kick_flash: float = 0.0  # foot-kick flash timer
+var _debug_kick_spot: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -161,6 +165,7 @@ func _dribble_ball(_delta: float) -> void:
 	if pull.length() > 0.05 and dist < 0.95:
 		b.apply_central_force(pull * 2.5)
 	b.sleeping = false
+	_debug_target = target  # v49: MCP-screen - remember the ideal ball spot
 
 
 func _foot_kick(b: RigidBody3D, fwd: Vector3, side: Vector3, step: int,
@@ -177,12 +182,55 @@ func _foot_kick(b: RigidBody3D, fwd: Vector3, side: Vector3, step: int,
 	kick_dir = kick_dir.normalized()
 	var power: float = (1.2 + speed * 1.1) * b.mass
 	b.apply_central_impulse(kick_dir * power + Vector3(0.0, 0.05 * b.mass, 0.0))
+	_kick_count += 1  # v49: MCP-screen diagnostics
+	_debug_kick_flash = 0.18  # flash a ring at the kicking spot
+	_debug_kick_spot = spot
 	# Rolling spin from the kick so it rolls visibly (not slides):
 	var roll_dir := Vector3(b.linear_velocity.x, 0.0, b.linear_velocity.z)
 	if roll_dir.length() > 0.05:
 		roll_dir = roll_dir.normalized()
 		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.0)
 	b.sleeping = false
+
+
+func write_diag_report() -> void:
+	# v49 "MCP screen": live text report to res://diag.txt - open it with
+	# MT Manager and paste it in chat = two-way state sharing!
+	var ball := get_tree().get_first_node_in_group("ball")
+	var bpos := Vector3.ZERO
+	var bvel := Vector3.ZERO
+	var bdist: float = -1.0
+	if ball is RigidBody3D:
+		var b: RigidBody3D = ball
+		bpos = b.global_position
+		bvel = b.linear_velocity
+		var d: Vector3 = bpos - global_position
+		d.y = 0.0
+		bdist = d.length()
+	var speed: float = Vector2(velocity.x, velocity.z).length()
+	var anim_name: String = ""
+	var anim_pos: float = 0.0
+	var anim_len: float = 0.0
+	if _anim != null:
+		anim_name = _anim.current_animation
+		anim_pos = _anim.current_animation_position
+		anim_len = _anim.current_animation_length
+	var lines: PackedStringArray = [
+		"=== MBAPPE GAME LIVE REPORT (v49 MCP screen) ===",
+		"player pos: (%.2f, %.2f, %.2f)" % [global_position.x, global_position.y, global_position.z],
+		"player speed: %.2f m/s | sprint held: %s" % [speed, str(_sprint_held)],
+		"ball pos: (%.2f, %.2f, %.2f)" % [bpos.x, bpos.y, bpos.z],
+		"ball velocity: (%.2f, %.2f, %.2f) | speed: %.2f m/s" % [bvel.x, bvel.y, bvel.z, bvel.length()],
+		"ball distance to player: %.2f m" % bdist,
+		"ideal ball target: (%.2f, %.2f, %.2f)" % [_debug_target.x, _debug_target.y, _debug_target.z],
+		"foot kicks total: %d" % _kick_count,
+		"anim state: %s | clip: %s | pos: %.2f/%.2f" % [_anim_state, anim_name, anim_pos, anim_len],
+		"anim clips: %s" % (str(_anim.get_animation_list()) if _anim != null else "none"),
+	]
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://diag.txt"), FileAccess.WRITE)
+	if f != null:
+		f.store_string("\n".join(lines))
+		f.close()
 
 
 func _set_loop(clip_name: String) -> void:

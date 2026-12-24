@@ -114,24 +114,22 @@ func _process(_delta: float) -> void:
 		(blob as Node3D).global_position = Vector3(it.origin.x, 0.035, it.origin.z)
 
 
-func _dribble_ball(delta: float) -> void:
-	# Pro dribble (researched - FIFA-27 / godot-genre-sports): the ball is a
-	# FREE RigidBody3D nudged toward a target point ahead of the feet on a
-	# cadence - it runs ahead and you catch up. It NEVER sticks to the feet.
+func _dribble_ball(_delta: float) -> void:
+	# v46 PRO DRIBBLE (researched - Godot docs: "an impulse is
+	# time-independent... use the _force functions" for continuous control;
+	# godot-mcp ball tutorial: apply_torque so the ball ROLLS, not slides):
+	# gentle CONTINUOUS force toward the target point ahead of the feet +
+	# visible rolling torque + the ball's own damping = smooth PES dribble.
 	var ball := get_tree().get_first_node_in_group("ball")
 	if not (ball is RigidBody3D):
 		return
 	var b: RigidBody3D = ball
 	var speed: float = Vector2(velocity.x, velocity.z).length()
-	_dribble_cd -= delta
 	var to_ball: Vector3 = b.global_position - global_position
 	to_ball.y = 0.0
 	var dist: float = to_ball.length()
 	if speed < 0.4 or dist > 2.5:
-		return  # standing, or the ball got away - it rolls freely (real!)
-	if _dribble_cd > 0.0:
-		return
-	_dribble_cd = 0.16  # cadence between nudges
+		return  # standing, or the ball got away - it rests (real!)
 	var fwd := Vector3(_model_pivot.global_transform.basis.z.x, 0.0,
 			_model_pivot.global_transform.basis.z.z).normalized()
 	var lead: float = clampf(0.35 + speed * 0.12, 0.35, 0.9)  # ball runs ahead
@@ -141,8 +139,15 @@ func _dribble_ball(delta: float) -> void:
 	var target: Vector3 = global_position + fwd * lead + side * weave
 	target.y = b.global_position.y
 	var pull: Vector3 = target - b.global_position
-	var nudge: Vector3 = pull * 9.0 + fwd * speed * 0.6
-	b.apply_central_impulse(nudge * b.mass * 0.16)
+	# CONTINUOUS force (framerate-independent!) - never repeated impulses:
+	b.apply_central_force(pull * 8.0 + fwd * speed * 0.8)
+	# Visible rolling spin (godot-mcp: "a central force alone mostly slides
+	# the ball... apply_torque around the axis perpendicular to the movement"):
+	var roll_dir := Vector3(b.linear_velocity.x, 0.0, b.linear_velocity.z)
+	if roll_dir.length() > 0.05:
+		roll_dir = roll_dir.normalized()
+		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.5)
+	b.sleeping = false  # keep it responsive while dribbling
 
 
 func reload_anim() -> void:

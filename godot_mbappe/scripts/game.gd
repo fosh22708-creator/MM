@@ -336,10 +336,15 @@ func _add_ball() -> void:
 	ball.collision_layer = 2  # the player is not blocked by it (pro trick)
 	ball.collision_mask = 5   # ground(1) + walls(4) + goal colliders(1)
 	ball.continuous_cd = true  # pro rule: never tunnels through posts/net
-	ball.can_sleep = false
+	# v46 PRO BALL PHYSICS (researched - godot-mcp ball tutorial + Godot docs):
+	ball.can_sleep = true  # rest rule - the ball SETTLES (was false = jitter!)
+	ball.linear_damp = 1.2  # grass rolling resistance - coasts to a stop!
+	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	ball.angular_damp = 1.5  # spin decays (godot-mcp: "doesn't spin forever")
+	ball.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	var pm := PhysicsMaterial.new()
-	pm.bounce = 0.55
-	pm.friction = 0.5
+	pm.bounce = 0.35  # real GRASS bounce (godot-mcp: 0.25-0.35, was 0.55!)
+	pm.friction = 0.7  # grass grip (was 0.5)
 	ball.physics_material_override = pm
 	var cs := CollisionShape3D.new()
 	var sph := SphereShape3D.new()

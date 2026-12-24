@@ -1,0 +1,90 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Mbappe Runner PES v52 Clean Game"
+config/description="Third-person runner with the Mbappe eFootball model. Touch controls for mobile. Real stadium + professional lighting + 60fps tuning."
+run/main_scene="res://scenes/main.tscn"
+run/max_fps=0
+config/features=PackedStringArray("4.8")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/vsync/vsync_mode=1
+
+[input]
+
+move_forward={
+"deadzone": 0.2,
+"events": []
+}
+move_back={
+"deadzone": 0.2,
+"events": []
+}
+move_left={
+"deadzone": 0.2,
+"events": []
+}
+move_right={
+"deadzone": 0.2,
+"events": []
+}
+sprint={
+"deadzone": 0.2,
+"events": []
+}
+cam_toggle={
+"deadzone": 0.2,
+"events": []
+}
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=false
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/msaa_3d=1
+scaling_3d/scale=0.9
+scaling_3d/mode=1
+scaling_3d/fsr_sharpness=0.7
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/positional_shadow/atlas_size=2048
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=false
+textures/default_filters/anisotropic_filtering_level=2
+textures/default_filters/texture_mipmap_bias=0.25
+mesh_lod/lod_change/threshold_pixels=0.25
+environment/glow/upscale_mode=0
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/ai_link/plugin.cfg")
+
+[autoload]
+
+AILink="*res://scripts/bridge_client.gd"
+

@@ -1,0 +1,250 @@
+[gd_scene load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/touch_ui.gd" id="4"]
+[ext_resource type="PackedScene" path="res://models/player_110718_mbappe.glb" id="5"]
+[ext_resource type="PackedScene" path="res://models/stadium_029_day.glb" id="6"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.22, 0.45, 0.85, 1)
+sky_horizon_color = Color(0.62, 0.75, 0.92, 1)
+ground_bottom_color = Color(0.16, 0.28, 0.16, 1)
+ground_horizon_color = Color(0.62, 0.75, 0.92, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 1.0
+tonemap_mode = 2
+
+[sub_resource type="BoxMesh" id="unit_box"]
+size = Vector3(1, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="grass"]
+albedo_color = Color(0.12, 0.5, 0.16, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="white"]
+albedo_color = Color(0.92, 0.92, 0.92, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="grey"]
+albedo_color = Color(0.52, 0.55, 0.58, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="post_white"]
+albedo_color = Color(0.95, 0.95, 0.95, 1)
+roughness = 0.5
+
+[sub_resource type="CylinderMesh" id="post_cyl"]
+top_radius = 0.12
+bottom_radius = 0.12
+height = 2.4
+
+[sub_resource type="TorusMesh" id="ring"]
+inner_radius = 8.8
+outer_radius = 9.2
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(160, 0.4, 160)
+
+[sub_resource type="BoxShape3D" id="wall_x_shape"]
+size = Vector3(1, 4, 92)
+
+[sub_resource type="BoxShape3D" id="wall_z_shape"]
+size = Vector3(120, 4, 1)
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.38
+height = 1.8
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 90.0
+
+[node name="Stadium" parent="." instance=ExtResource("6")]
+
+[node name="Field" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="Field"]
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+shape = SubResource("ground_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Field/Ground"]
+visible = false
+transform = Transform3D(160, 0, 0, 0, 0.4, 0, 0, 0, 160, 0, -0.2, 0)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("grass")
+
+[node name="Lines" type="Node3D" parent="Field"]
+visible = false
+
+[node name="Halfway" type="MeshInstance3D" parent="Field/Lines"]
+transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 0, 0.015, 0)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("white")
+
+[node name="CenterCircle" type="MeshInstance3D" parent="Field/Lines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+mesh = SubResource("ring")
+surface_material_override/0 = SubResource("white")
+
+[node name="GoalLineA" type="MeshInstance3D" parent="Field/Lines"]
+transform = Transform3D(90, 0, 0, 0, 0.03, 0, 0, 0, 0.35, 0, 0.015, -45)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("white")
+
+[node name="GoalLineB" type="MeshInstance3D" parent="Field/Lines"]
+transform = Transform3D(90, 0, 0, 0, 0.03, 0, 0, 0, 0.35, 0, 0.015, 45)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("white")
+
+[node name="TouchlineL" type="MeshInstance3D" parent="Field/Lines"]
+transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, -45, 0.015, 0)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("white")
+
+[node name="TouchlineR" type="MeshInstance3D" parent="Field/Lines"]
+transform = Transform3D(0.35, 0, 0, 0, 0.03, 0, 0, 0, 90, 45, 0.015, 0)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("white")
+
+[node name="GoalA" type="Node3D" parent="Field"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -45)
+
+[node name="PostL" type="MeshInstance3D" parent="Field/GoalA"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.66, 1.2, 0)
+mesh = SubResource("post_cyl")
+surface_material_override/0 = SubResource("post_white")
+
+[node name="PostR" type="MeshInstance3D" parent="Field/GoalA"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.66, 1.2, 0)
+mesh = SubResource("post_cyl")
+surface_material_override/0 = SubResource("post_white")
+
+[node name="Crossbar" type="MeshInstance3D" parent="Field/GoalA"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 2.34, 0)
+mesh = SubResource("post_cyl")
+surface_material_override/0 = SubResource("post_white")
+
+[node name="GoalB" type="Node3D" parent="Field"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 45)
+
+[node name="PostL" type="MeshInstance3D" parent="Field/GoalB"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.66, 1.2, 0)
+mesh = SubResource("post_cyl")
+surface_material_override/0 = SubResource("post_white")
+
+[node name="PostR" type="MeshInstance3D" parent="Field/GoalB"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.66, 1.2, 0)
+mesh = SubResource("post_cyl")
+surface_material_override/0 = SubResource("post_white")
+
+[node name="Crossbar" type="MeshInstance3D" parent="Field/GoalB"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 2.34, 0)
+mesh = SubResource("post_cyl")
+surface_material_override/0 = SubResource("post_white")
+
+[node name="Stands" type="Node3D" parent="Field"]
+visible = false
+
+[node name="StandN" type="MeshInstance3D" parent="Field/Stands"]
+transform = Transform3D(120, 0, 0, 0, 14, 0, 0, 0, 12, 0, 7, -62)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("grey")
+
+[node name="StandS" type="MeshInstance3D" parent="Field/Stands"]
+transform = Transform3D(120, 0, 0, 0, 14, 0, 0, 0, 12, 0, 7, 62)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("grey")
+
+[node name="StandW" type="MeshInstance3D" parent="Field/Stands"]
+transform = Transform3D(12, 0, 0, 0, 14, 0, 0, 0, 120, -62, 7, 0)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("grey")
+
+[node name="StandE" type="MeshInstance3D" parent="Field/Stands"]
+transform = Transform3D(12, 0, 0, 0, 14, 0, 0, 0, 120, 62, 7, 0)
+mesh = SubResource("unit_box")
+surface_material_override/0 = SubResource("grey")
+
+[node name="Walls" type="Node3D" parent="Field"]
+
+[node name="WallN" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallN"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -40)
+shape = SubResource("wall_z_shape")
+
+[node name="WallS" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallS"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 40)
+shape = SubResource("wall_z_shape")
+
+[node name="WallW" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallW"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58, 2, 0)
+shape = SubResource("wall_x_shape")
+
+[node name="WallE" type="StaticBody3D" parent="Field/Walls"]
+collision_layer = 4
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Walls/WallE"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58, 2, 0)
+shape = SubResource("wall_x_shape")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("2")
+
+[node name="Collision" type="CollisionShape3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("capsule")
+
+[node name="ModelPivot" type="Node3D" parent="Player"]
+
+[node name="Mbappe" parent="Player/ModelPivot" instance=ExtResource("5")]
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="SpringArm" type="SpringArm3D" parent="CameraRig"]
+spring_length = 4.2
+margin = 0.25
+
+[node name="Camera" type="Camera3D" parent="CameraRig/SpringArm"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+fov = 65.0
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="TouchUI" type="Control" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4")

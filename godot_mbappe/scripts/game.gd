@@ -67,7 +67,7 @@ func _fix_stadium() -> void:
 			spring.collision_mask = 0
 	_add_blob_shadow()
 	_add_goal_nets()
-	print("[Visuals] stadium fixes v34: goal nets installed, no tremor, no shimmer")
+	print("[Visuals] stadium fixes v35: PES-style hexagonal nets, no tremor, no shimmer")
 
 
 func _fix_ground_collider() -> void:
@@ -148,50 +148,75 @@ func _make_net_material() -> Material:
 
 
 func _make_net_texture() -> ImageTexture:
-	# Procedural tileable net: white cords on transparent, 1m x 1m tile
-	# with 8x8 squares = 12.5cm real net squares.
-	var size: int = 128
+	# PES-style HEXAGONAL net (researched from real PES 2021/eFootball
+	# goal images): pointy-top hexagons ~9cm with white cords.
+	var size: int = 256
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	img.fill(Color(1.0, 1.0, 1.0, 0.0))
-	var cell: int = 16  # 8 squares per meter
-	var cord: int = 2  # ~1.5cm cords
-	for y: int in range(size):
-		for x: int in range(size):
-			var on_h: bool = (y % cell) < cord
-			var on_v: bool = (x % cell) < cord
-			if on_h or on_v:
-				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+	var r: float = 13.0  # center-to-corner radius in pixels
+	var w: float = sqrt(3.0) * r  # horizontal center spacing
+	var h: float = 1.5 * r  # vertical row spacing
+	var cord: int = 1  # half thickness -> 3px cords
+	var cols: int = int(ceil(float(size) / w)) + 2
+	var rows: int = int(ceil(float(size) / h)) + 2
+	for ri: int in range(-1, rows):
+		for ci: int in range(-1, cols):
+			var cx: float = float(ci) * w
+			var cy: float = float(ri) * h
+			if posmod(ri, 2) == 1:
+				cx += w * 0.5  # odd ROWS shift half a cell (correct hex tiling)
+			var pts: Array[Vector2] = []
+			for k: int in range(6):
+				var ang: float = deg_to_rad(30.0 + 60.0 * float(k))
+				pts.append(Vector2(cx + cos(ang) * r, cy + sin(ang) * r))
+			for k: int in range(6):
+				_draw_cord(img, pts[k], pts[(k + 1) % 6], cord)
 	img.generate_mipmaps()  # no shimmering cords at distance
 	return ImageTexture.create_from_image(img)
 
 
-func _add_net_for_goal(parent: Node3D, mat: Material, side: float) -> void:
-	# side -1 = left goal, +1 = right goal (goals sit on the X axis).
-	var xf: float = side * 52.52  # just inside the front goal posts
-	var xb: float = side * 55.42  # just inside the rear net support frame
-	var hw_mouth: float = 3.62    # half goal width at the mouth (7.32/2)
-	var hw_back: float = 4.28     # half width at the rear frame
-	var h_mouth: float = 2.42     # under the crossbar
-	var h_back: float = 2.84      # under the rear frame top bar
-	var sag_out: float = side * 0.22  # back net bulges away from the pitch
+func _draw_cord(img: Image, a: Vector2, b: Vector2, thick: int) -> void:
+	var steps: int = int(a.distance_to(b) * 2.0) + 1
+	for i: int in range(steps + 1):
+		var p: Vector2 = a.lerp(b, float(i) / float(steps))
+		for dy: int in range(-thick, thick + 1):
+			for dx: int in range(-thick, thick + 1):
+				var x: int = int(p.x) + dx
+				var y: int = int(p.y) + dy
+				if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+					img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
 
-	# Back net: vertical, bulging outward in the middle.
+
+func _add_net_for_goal(parent: Node3D, mat: Material, side: float) -> void:
+	# PES-style net: clean TAUT rectangular box (researched from real
+	# PES goal images) - parallel sides, nearly flat top, gentle curves.
+	# The rear support frame (x=+-55.5) stays visible BEHIND the net,
+	# exactly like professional goals in PES.
+	var xf: float = side * 52.52  # just inside the front goal posts
+	var xb: float = side * 54.55  # net back = at the goal ground bar (2m deep)
+	var hw: float = 3.62          # half width - PARALLEL sides (clean box!)
+	var h_front: float = 2.42     # under the crossbar
+	var h_back: float = 2.50      # tiny rise toward the back (like PES)
+	var out: float = side        # outward direction (away from the pitch)
+
+	# Back net: vertical, gentle belly outward biased to the lower
+	# middle (where a ball would rest) - taut, not tent-like.
 	_add_sagged_panel(parent, mat,
-		Vector3(xb, 0.02, -hw_back), Vector3(xb, 0.02, hw_back),
-		Vector3(xb, h_back, hw_back), Vector3(xb, h_back, -hw_back),
-		Vector3(sag_out, 0.0, 0.0))
-	# Top net: from crossbar sloping back up to the support frame,
-	# sagging down in the middle like a real net.
+		Vector3(xb, 0.02, -hw), Vector3(xb, 0.02, hw),
+		Vector3(xb, h_back, hw), Vector3(xb, h_back, -hw),
+		Vector3(out * 0.08, 0.0, 0.0))
+	# Top net: nearly horizontal from crossbar to the back top,
+	# just a gentle natural sag.
 	_add_sagged_panel(parent, mat,
-		Vector3(xf, h_mouth, -hw_mouth), Vector3(xf, h_mouth, hw_mouth),
-		Vector3(xb, h_back, hw_back), Vector3(xb, h_back, -hw_back),
-		Vector3(0.0, -0.12, 0.0))
-	# Side nets (trapezoids from mouth to rear frame), slight outward bulge.
+		Vector3(xf, h_front, -hw), Vector3(xf, h_front, hw),
+		Vector3(xb, h_back, hw), Vector3(xb, h_back, -hw),
+		Vector3(0.0, -0.035, 0.0))
+	# Side nets: clean vertical RECTANGLES, barely-there outward curve.
 	for zs: float in [-1.0, 1.0]:
 		_add_sagged_panel(parent, mat,
-			Vector3(xf, 0.02, zs * hw_mouth), Vector3(xb, 0.02, zs * hw_back),
-			Vector3(xb, h_back, zs * hw_back), Vector3(xf, h_mouth, zs * hw_mouth),
-			Vector3(0.0, 0.0, zs * 0.08))
+			Vector3(xf, 0.02, zs * hw), Vector3(xb, 0.02, zs * hw),
+			Vector3(xb, h_back, zs * hw), Vector3(xf, h_front, zs * hw),
+			Vector3(0.0, 0.0, zs * 0.03))
 
 
 func _add_sagged_panel(parent: Node3D, mat: Material, bl: Vector3, br: Vector3,

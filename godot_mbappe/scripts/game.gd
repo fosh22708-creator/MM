@@ -118,11 +118,8 @@ func _kill_line_shimmer() -> void:
 
 
 func _add_goal_nets() -> void:
-	# Professional goal nets fitted to the exact stadium frame geometry:
-	# mouth at x=+-52.5 (7.32 x 2.44 m), net support frame at x=+-55.5.
-	# IMPORTANT: remove_child BEFORE queue_free - queue_free is deferred,
-	# so without this the old dying node would still be found and the
-	# new nets would never be built (the "invisible net" bug!).
+	# Realistic PES-style goal nets (researched): normal-mapped 3D cords,
+	# knot ambient occlusion, depth shading inside the goal, dirt gradient.
 	var old_nets := get_node_or_null("GoalNets")
 	if old_nets != null:
 		remove_child(old_nets)
@@ -130,40 +127,26 @@ func _add_goal_nets() -> void:
 	var nets := Node3D.new()
 	nets.name = "GoalNets"
 	add_child(nets)
-	var mat: Material = _make_net_material()
+	var texs: Array = _make_net_textures()  # [albedo, normal]
 	for side: float in [-1.0, 1.0]:
-		_add_net_for_goal(nets, mat, side)
-	print("[Visuals] professional nets added to both goals")
+		_add_net_for_goal(nets, texs[0], texs[1], side)
+	print("[Visuals] realistic nets v37: normal-mapped cords + knot AO + goal depth")
 
 
-func _make_net_material() -> Material:
-	# Alpha scissor = the documented best mode for nets/fences on mobile:
-	# fast, no sorting issues, writes depth correctly.
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _make_net_texture()
-	mat.albedo_color = Color(0.95, 0.95, 0.95, 1.0)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.3
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # visible from both sides
-	mat.roughness = 1.0
-	mat.metallic_specular = 0.1  # matte cords
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	return mat
-
-
-func _make_net_texture() -> ImageTexture:
-	# PES-style HEXAGONAL net (researched from real PES 2021/eFootball
-	# goal images): pointy-top hexagons ~9cm with white cords.
+func _make_net_textures() -> Array:
+	# Builds BOTH the albedo and the normal map for the net cords.
 	var size: int = 256
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(1.0, 1.0, 1.0, 0.0))
-	var r: float = 13.0  # center-to-corner radius in pixels
-	var w: float = sqrt(3.0) * r  # horizontal center spacing
-	var h: float = 1.5 * r  # vertical row spacing
-	var cord: int = 1  # half thickness -> 3px cords
+	var alb := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	alb.fill(Color(1.0, 1.0, 1.0, 0.0))
+	var nrm := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	nrm.fill(Color(0.5, 0.5, 1.0, 1.0))  # flat normal
+	var r: float = 11.0  # finer ~8cm hexes (delicate pro net)
+	var w: float = sqrt(3.0) * r
+	var h: float = 1.5 * r
+	var cord: int = 1
 	var cols: int = int(ceil(float(size) / w)) + 2
 	var rows: int = int(ceil(float(size) / h)) + 2
+	var knots: Array[Vector2] = []
 	for ri: int in range(-1, rows):
 		for ci: int in range(-1, cols):
 			var cx: float = float(ci) * w
@@ -175,53 +158,125 @@ func _make_net_texture() -> ImageTexture:
 				var ang: float = deg_to_rad(30.0 + 60.0 * float(k))
 				pts.append(Vector2(cx + cos(ang) * r, cy + sin(ang) * r))
 			for k: int in range(6):
-				_draw_cord(img, pts[k], pts[(k + 1) % 6], cord)
-	img.generate_mipmaps()  # no shimmering cords at distance
-	return ImageTexture.create_from_image(img)
+				_draw_cord2(alb, nrm, pts[k], pts[(k + 1) % 6], cord)
+				knots.append(pts[k])
+	# Knot ambient occlusion: darker points where cords cross.
+	for knot: Vector2 in knots:
+		_darken_knot(alb, knot)
+	# Soft dirt gradient toward the bottom (real used nets).
+	var y0: int = int(float(size) * 0.6)
+	for y: int in range(y0, size):
+		var t: float = float(y - y0) / (float(size - y0))
+		for x: int in range(size):
+			var c: Color = alb.get_pixel(x, y)
+			if c.a > 0.5:
+				var f: float = 1.0 - 0.18 * t
+				alb.set_pixel(x, y, Color(c.r * f, c.g * f, c.b * f, 1.0))
+	alb.generate_mipmaps()
+	nrm.generate_mipmaps()
+	return [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)]
 
 
-func _draw_cord(img: Image, a: Vector2, b: Vector2, thick: int) -> void:
-	var steps: int = int(a.distance_to(b) * 2.0) + 1
+func _draw_cord2(alb: Image, nrm: Image, a: Vector2, b: Vector2, thick: int) -> void:
+	# Draws a white cord AND its cylindrical normal-map profile (3D look!).
+	var d: Vector2 = b - a
+	var length: float = d.length()
+	if length < 0.001:
+		return
+	var dir: Vector2 = d / length
+	var perp: Vector2 = Vector2(-dir.y, dir.x)
+	var steps: int = int(length * 2.0) + 1
 	for i: int in range(steps + 1):
 		var p: Vector2 = a.lerp(b, float(i) / float(steps))
-		for dy: int in range(-thick, thick + 1):
-			for dx: int in range(-thick, thick + 1):
-				var x: int = int(p.x) + dx
-				var y: int = int(p.y) + dy
-				if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
-					img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+		for off: int in range(-thick, thick + 1):
+			var x: int = int(p.x + perp.x * float(off))
+			var y: int = int(p.y + perp.y * float(off))
+			if x >= 0 and y >= 0 and x < alb.get_width() and y < alb.get_height():
+				alb.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+				var sv: float = float(off) / float(thick + 1)
+				var nx: float = perp.x * sv
+				var ny: float = perp.y * sv
+				var nz: float = sqrt(maxf(0.0, 1.0 - nx * nx - ny * ny))
+				nrm.set_pixel(x, y,
+					Color(nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5, 1.0))
 
 
-func _add_net_for_goal(parent: Node3D, mat: Material, side: float) -> void:
-	# PES-style net: clean TAUT rectangular box (researched from real
-	# PES goal images) - parallel sides, nearly flat top, gentle curves.
-	# The rear support frame (x=+-55.5) stays visible BEHIND the net,
-	# exactly like professional goals in PES.
+func _darken_knot(img: Image, p: Vector2) -> void:
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var x: int = int(p.x) + dx
+			var y: int = int(p.y) + dy
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+				var c: Color = img.get_pixel(x, y)
+				if c.a > 0.5:
+					img.set_pixel(x, y, Color(0.72, 0.72, 0.72, 1.0))
+
+
+func _make_net_material(tex: Texture2D, nrm: Texture2D, tint: float) -> Material:
+	# Normal-mapped alpha-scissor net material - cords catch the light
+	# like real 3D rope (the PES realism secret).
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(tint, tint, tint, 1.0)
+	mat.normal_enabled = true
+	mat.normal_texture = nrm
+	mat.normal_scale = 1.4
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.35
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.85
+	mat.metallic_specular = 0.25  # subtle nylon sheen
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	return mat
+
+
+func _add_net_for_goal(parent: Node3D, tex: Texture2D, nrm: Texture2D,
+		side: float) -> void:
+	# side -1 = left goal, +1 = right goal. Tints create depth inside the
+	# goal (researched: real goals are darker inside).
 	var xf: float = side * 52.52  # just inside the front goal posts
 	var xb: float = side * 54.55  # net back = at the goal ground bar (2m deep)
 	var hw: float = 3.62          # half width - PARALLEL sides (clean box!)
 	var h_front: float = 2.42     # under the crossbar
 	var h_back: float = 2.50      # tiny rise toward the back (like PES)
-	var out: float = side        # outward direction (away from the pitch)
+	var out: float = side         # outward direction (away from the pitch)
+	var mat_back: Material = _make_net_material(tex, nrm, 0.80)  # deepest shade
+	var mat_side: Material = _make_net_material(tex, nrm, 0.90)
+	var mat_top: Material = _make_net_material(tex, nrm, 0.97)
 
-	# Back net: vertical, gentle belly outward biased to the lower
-	# middle (where a ball would rest) - taut, not tent-like.
-	_add_sagged_panel(parent, mat,
+	# Back net: vertical, gentle belly outward (lower middle).
+	_add_sagged_panel(parent, mat_back,
 		Vector3(xb, 0.02, -hw), Vector3(xb, 0.02, hw),
 		Vector3(xb, h_back, hw), Vector3(xb, h_back, -hw),
 		Vector3(out * 0.08, 0.0, 0.0))
-	# Top net: nearly horizontal from crossbar to the back top,
-	# just a gentle natural sag.
-	_add_sagged_panel(parent, mat,
+	# Top net: nearly horizontal, gentle natural sag.
+	_add_sagged_panel(parent, mat_top,
 		Vector3(xf, h_front, -hw), Vector3(xf, h_front, hw),
 		Vector3(xb, h_back, hw), Vector3(xb, h_back, -hw),
 		Vector3(0.0, -0.035, 0.0))
-	# Side nets: clean vertical RECTANGLES, barely-there outward curve.
+	# Side nets: clean vertical rectangles, barely-there curve.
 	for zs: float in [-1.0, 1.0]:
-		_add_sagged_panel(parent, mat,
+		_add_sagged_panel(parent, mat_side,
 			Vector3(xf, 0.02, zs * hw), Vector3(xb, 0.02, zs * hw),
 			Vector3(xb, h_back, zs * hw), Vector3(xf, h_front, zs * hw),
 			Vector3(0.0, 0.0, zs * 0.03))
+	# Soft shadow patch on the grass INSIDE the goal (depth/AO look).
+	var patch := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 2.0
+	disc.bottom_radius = 2.0
+	disc.height = 0.015
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.0, 0.0, 0.0, 0.22)
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	patch.mesh = disc
+	patch.material_override = pmat
+	patch.scale = Vector3(0.6, 1.0, 1.75)
+	patch.position = Vector3(side * 53.5, 0.03, 0.0)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(patch)
 
 
 func _add_sagged_panel(parent: Node3D, mat: Material, bl: Vector3, br: Vector3,

@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v55 - Snapshot Eyes"
+const VERSION_BADGE := "PES v56 - Ball In Front"
 const SPRINT_RADIUS: float = 92.0
 
 var _joy_id: int = -1
@@ -73,6 +73,18 @@ func _take_snapshot() -> void:
 	var pl: Node = get_tree().get_first_node_in_group("player")
 	if pl != null and pl.has_method("write_diag_report"):
 		pl.call("write_diag_report")
+	# v56 FIX: the report was written as diag.txt - ALSO copy it to shot.txt
+	# (user: "ما انتج txt" - he expected shot.txt next to shot.png!)
+	var src_txt: String = dir + "diag.txt"
+	if FileAccess.file_exists(src_txt):
+		var rf := FileAccess.open(src_txt, FileAccess.READ)
+		var txt := rf.get_as_text() if rf != null else ""
+		if rf != null:
+			rf.close()
+		var wf := FileAccess.open(txt_path, FileAccess.WRITE)
+		if wf != null:
+			wf.store_string(txt)
+			wf.close()
 	var msg: String = "SAVED: " + img_path + " + shot.txt - send both in chat!"
 	if not ok_png:
 		msg = "PNG failed - shot.txt saved: " + txt_path

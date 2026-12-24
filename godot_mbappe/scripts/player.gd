@@ -130,13 +130,22 @@ func _dribble_ball(delta: float) -> void:
 	var to_ball: Vector3 = b.global_position - global_position
 	to_ball.y = 0.0
 	var dist: float = to_ball.length()
-	var fwd: Vector3 = transform.basis.z
-	fwd.y = 0.0
-	fwd = fwd.normalized()
-	var side: Vector3 = transform.basis.x
-	side.y = 0.0
-	side = side.normalized()
 	var speed: float = Vector2(velocity.x, velocity.z).length()
+	# v56 FIX (proven by user's screenshot!): the body (CharacterBody3D)
+	# NEVER ROTATES - only the model pivot turns! transform.basis.z was a
+	# CONSTANT world axis = the ball was placed behind-right of the player!
+	# Real forward: RUNNING = the movement direction (velocity!),
+	# STANDING = where the model actually faces (it faces +Z natively).
+	var fwd: Vector3 = Vector3(0.0, 0.0, 1.0)
+	if speed > 0.35:
+		fwd = Vector3(velocity.x, 0.0, velocity.z).normalized()
+	elif _model_pivot != null:
+		fwd = _model_pivot.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length() > 0.01:
+			fwd = fwd.normalized()
+	# right-hand vector of the facing direction (correct for ANY direction!)
+	var side: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
 
 	# LOST BALL -> real physics (v46 approved) until we get close again
 	if dist > 1.35:

@@ -67,7 +67,10 @@ func _fix_stadium() -> void:
 			spring.collision_mask = 0
 	_add_blob_shadow()
 	_add_goal_nets()
-	print("[Visuals] stadium fixes v36: PES nets REBUILT (stale-node fix), no tremor, no shimmer")
+	_add_net_colliders()
+	_add_goal_colliders()
+	_add_ball()
+	print("[Visuals] PRO physics v40: ball + solid nets/posts + net ripple + pitch barrier")
 
 
 func _fix_ground_collider() -> void:
@@ -115,6 +118,248 @@ func _kill_line_shimmer() -> void:
 			if bm != null:
 				bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	print("[Visuals] shimmer recipe v32: aniso 4x + viewport bias 0.25 + fsr sharpness 0.7")
+
+
+func _process(_delta: float) -> void:
+	_update_net_ripples()
+
+
+func _update_net_ripples() -> void:
+	# Traveling damped waves through the net panels (netstrike-style).
+	var nets := get_node_or_null("GoalNets")
+	if nets == null:
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	for child: Node in nets.get_children():
+		if not (child is MeshInstance3D) or not child.has_meta("base_arrays"):
+			continue
+		var mi: MeshInstance3D = child
+		var t0: float = mi.get_meta("ripple_t")
+		var was_active: bool = mi.get_meta("ripple_active")
+		if t0 < 0.0:
+			continue
+		var age: float = now - t0
+		if age < 0.0 or age > 2.5:
+			if was_active:
+				var restore := ArrayMesh.new()
+				restore.add_surface_from_arrays(
+					Mesh.PRIMITIVE_TRIANGLES, mi.get_meta("base_arrays"))
+				mi.mesh = restore
+				mi.set_meta("ripple_t", -10.0)
+				mi.set_meta("ripple_active", false)
+			continue
+		var impact: Vector3 = mi.get_meta("ripple_p")
+		var strength: float = mi.get_meta("ripple_s")
+		var pnormal: Vector3 = mi.get_meta("panel_normal")
+		var base: Array = mi.get_meta("base_arrays")
+		var verts: PackedVector3Array = base[Mesh.ARRAY_VERTEX]
+		var new_verts := PackedVector3Array()
+		for v: Vector3 in verts:
+			var d: float = v.distance_to(impact)
+			var wave: float = sin(d * 7.0 - age * 11.0) * exp(-age * 2.4) * exp(-d * 1.1)
+			new_verts.append(v + pnormal * (wave * 0.22 * strength))
+		var arrays: Array = base.duplicate(true)
+		arrays[Mesh.ARRAY_VERTEX] = new_verts
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mi.mesh = am
+		mi.set_meta("ripple_active", true)
+
+
+func _net_hit(world_point: Vector3, strength: float) -> void:
+	# Trigger a ripple on every net panel near the impact point.
+	var nets := get_node_or_null("GoalNets")
+	if nets == null:
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	for child: Node in nets.get_children():
+		if not (child is MeshInstance3D) or not child.has_meta("base_arrays"):
+			continue
+		var mi: MeshInstance3D = child
+		var aabb: AABB = mi.mesh.get_aabb()
+		var closest := Vector3(
+			clampf(world_point.x, aabb.position.x, aabb.end.x),
+			clampf(world_point.y, aabb.position.y, aabb.end.y),
+			clampf(world_point.z, aabb.position.z, aabb.end.z))
+		if world_point.distance_to(closest) < 1.4:
+			mi.set_meta("ripple_t", now)
+			mi.set_meta("ripple_p", closest)
+			mi.set_meta("ripple_s", strength)
+
+
+func _add_net_colliders() -> void:
+	# Solid net panels (player and ball CANNOT pass through) + detection
+	# areas that trigger the ripple animation on every contact.
+	var nets := get_node_or_null("GoalNets")
+	if nets == null or nets.get_node_or_null("NetColliders") != null:
+		return
+	var root := Node3D.new()
+	root.name = "NetColliders"
+	nets.add_child(root)
+	for side: float in [-1.0, 1.0]:
+		var hw: float = 3.62
+		# Back net barrier (covers the slanted back panel).
+		_add_net_barrier(root, Vector3(side * 54.12, 1.05, 0.0),
+			Vector3(0.14, 2.1, hw * 2.0))
+		# Side net barriers.
+		for zs: float in [-1.0, 1.0]:
+			_add_net_barrier(root, Vector3(side * 53.5, 1.05, zs * hw),
+				Vector3(2.2, 2.1, 0.14))
+		# Top net barrier.
+		_add_net_barrier(root, Vector3(side * 53.15, 2.30, 0.0),
+			Vector3(1.5, 0.14, hw * 2.0))
+	print("[Visuals] net barriers solid + reactive (ripple on contact)")
+
+
+func _add_net_barrier(parent: Node3D, pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	body.add_child(cs)
+	body.position = pos
+	parent.add_child(body)
+	var area := Area3D.new()
+	var acs := CollisionShape3D.new()
+	var abox := BoxShape3D.new()
+	abox.size = size + Vector3(0.3, 0.3, 0.3)
+	acs.shape = abox
+	area.add_child(acs)
+	area.position = pos
+	area.collision_layer = 1
+	area.collision_mask = 0xFFFFFFFF
+	parent.add_child(area)
+	area.body_entered.connect(_on_net_contact)
+
+
+func _on_net_contact(body: Node3D) -> void:
+	# Ball or player touched the net -> ripple animation + the net
+	# catches the ball (strong damping, like a real goal net).
+	var strength: float = 0.6
+	if body is RigidBody3D:
+		var ball: RigidBody3D = body
+		var speed: float = ball.linear_velocity.length()
+		strength = clampf(speed / 6.0, 0.5, 1.6)
+		ball.linear_velocity *= 0.25
+		ball.angular_velocity *= 0.3
+	elif body is CharacterBody3D:
+		strength = 0.9  # the player ran into the net - big ripple!
+	_net_hit(body.global_position, strength)
+
+
+func _add_goal_colliders() -> void:
+	# Iron posts and crossbar are SOLID - ball and player cannot clip in.
+	if get_node_or_null("GoalColliders") != null:
+		return
+	var root := Node3D.new()
+	root.name = "GoalColliders"
+	add_child(root)
+	for side: float in [-1.0, 1.0]:
+		var body := StaticBody3D.new()
+		body.name = "GoalFrameL" if side < 0.0 else "GoalFrameR"
+		for zs: float in [-1.0, 1.0]:
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.16, 2.44, 0.16)
+			cs.shape = box
+			cs.position = Vector3(side * 52.5, 1.22, zs * 3.66)
+			body.add_child(cs)
+		var cb := CollisionShape3D.new()
+		var cbox := BoxShape3D.new()
+		cbox.size = Vector3(0.16, 0.16, 7.48)
+		cb.shape = cbox
+		cb.position = Vector3(side * 52.5, 2.44, 0.0)
+		body.add_child(cb)
+		for zs: float in [-1.0, 1.0]:
+			var rs := CollisionShape3D.new()
+			var rbox := BoxShape3D.new()
+			rbox.size = Vector3(0.16, 2.9, 0.16)
+			rs.shape = rbox
+			rs.position = Vector3(side * 55.42, 1.45, zs * 4.3)
+			body.add_child(rs)
+		root.add_child(body)
+	print("[Visuals] iron posts + crossbar solid (no clipping)")
+
+
+func _add_ball() -> void:
+	# Official size-5 football (IFAB Law 2: r=0.11m, mass 0.43kg).
+	# Standalone RigidBody3D + continuous_cd = professional best practice:
+	# never tunnels through posts or net, never sticks to the player.
+	if get_node_or_null("Ball") != null:
+		return
+	var ball := RigidBody3D.new()
+	ball.name = "Ball"
+	ball.mass = 0.43
+	ball.collision_layer = 2  # player does not get blocked by it (pro trick)
+	ball.collision_mask = 5   # ground(1) + walls(4) + goal colliders(1)
+	ball.continuous_cd = true  # pro rule: no tunneling at high speed
+	ball.can_sleep = false
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.55
+	pm.friction = 0.5
+	ball.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.11
+	cs.shape = sph
+	ball.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.11
+	sm.height = 0.22
+	mi.mesh = sm
+	mi.material_override = _make_ball_material()
+	ball.add_child(mi)
+	ball.position = Vector3(0.0, 0.11, 0.0)  # center spot
+	ball.add_to_group("ball")
+	add_child(ball)
+	print("[Visuals] official size-5 ball added (0.43kg, continuous CD)")
+
+
+func _make_ball_material() -> Material:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _make_ball_texture()
+	mat.roughness = 0.6
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	return mat
+
+
+func _make_ball_texture() -> ImageTexture:
+	# Classic football: white with black pentagon patches (procedural).
+	var size: int = 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.96, 0.96, 0.96, 1.0))
+	var centers: Array[Vector2] = [
+		Vector2(64, 64), Vector2(192, 64), Vector2(128, 128),
+		Vector2(64, 192), Vector2(192, 192), Vector2(2, 128), Vector2(253, 128),
+	]
+	for c: Vector2 in centers:
+		_draw_pentagon(img, c, 30.0)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _draw_pentagon(img: Image, c: Vector2, r: float) -> void:
+	var pts: Array[Vector2] = []
+	for k: int in range(5):
+		var ang: float = deg_to_rad(-90.0 + 72.0 * float(k))
+		pts.append(Vector2(c.x + cos(ang) * r, c.y + sin(ang) * r))
+	for y: int in range(int(c.y - r), int(c.y + r) + 1):
+		if y < 0 or y >= img.get_height():
+			continue
+		var xs: Array[float] = []
+		for k: int in range(5):
+			var a: Vector2 = pts[k]
+			var b: Vector2 = pts[(k + 1) % 5]
+			if (a.y <= float(y) and b.y > float(y)) or (b.y <= float(y) and a.y > float(y)):
+				var t: float = (float(y) - a.y) / (b.y - a.y)
+				xs.append(a.x + t * (b.x - a.x))
+		xs.sort()
+		for i: int in range(0, xs.size() - 1, 2):
+			for x: int in range(int(xs[i]), int(xs[i + 1]) + 1):
+				if x >= 0 and x < img.get_width():
+					img.set_pixel(x, y, Color(0.08, 0.08, 0.1, 1.0))
 
 
 func _add_goal_nets() -> void:
@@ -336,8 +581,8 @@ func _add_sagged_panel(parent: Node3D, mat: Material, bl: Vector3, br: Vector3,
 	# draped-net look. UVs are in meters so the net texture tiles at 1m.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx: int = 12
-	var ny: int = 8
+	var nx: int = 16
+	var ny: int = 11
 	var sag_len: float = sag.length()
 	var sag_dir: Vector3 = Vector3.ZERO
 	if sag_len > 0.0:
@@ -371,6 +616,13 @@ func _add_sagged_panel(parent: Node3D, mat: Material, bl: Vector3, br: Vector3,
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Net ripple metadata (traveling damped waves on impact - netstrike style)
+	mi.set_meta("base_arrays", mi.mesh.surface_get_arrays(0))
+	mi.set_meta("panel_normal", (br - bl).cross(tl - bl).normalized())
+	mi.set_meta("ripple_t", -10.0)
+	mi.set_meta("ripple_p", Vector3.ZERO)
+	mi.set_meta("ripple_s", 0.0)
+	mi.set_meta("ripple_active", false)
 	parent.add_child(mi)
 
 
@@ -412,22 +664,24 @@ func _reposition_walls() -> void:
 	var walls := get_node_or_null("Field/Walls")
 	if walls == null:
 		return
+	# Pitch perimeter barrier: the player (and ball) can never cross the
+	# barrier between the pitch and the stands (z=+-37.5, x=+-57.5).
 	var wn := walls.get_node_or_null("WallN/Shape") as CollisionShape3D
 	if wn != null and wn.shape is BoxShape3D:
-		wn.position = Vector3(0, 2, -50)
-		(wn.shape as BoxShape3D).size = Vector3(150, 4, 1)
+		wn.position = Vector3(0, 2, -37.5)
+		(wn.shape as BoxShape3D).size = Vector3(120, 4, 1)
 	var ws := walls.get_node_or_null("WallS/Shape") as CollisionShape3D
 	if ws != null and ws.shape is BoxShape3D:
-		ws.position = Vector3(0, 2, 50)
-		(ws.shape as BoxShape3D).size = Vector3(150, 4, 1)
+		ws.position = Vector3(0, 2, 37.5)
+		(ws.shape as BoxShape3D).size = Vector3(120, 4, 1)
 	var ww := walls.get_node_or_null("WallW/Shape") as CollisionShape3D
 	if ww != null and ww.shape is BoxShape3D:
-		ww.position = Vector3(-70, 2, 0)
-		(ww.shape as BoxShape3D).size = Vector3(1, 4, 110)
+		ww.position = Vector3(-57.5, 2, 0)
+		(ww.shape as BoxShape3D).size = Vector3(1, 4, 76)
 	var we := walls.get_node_or_null("WallE/Shape") as CollisionShape3D
 	if we != null and we.shape is BoxShape3D:
-		we.position = Vector3(70, 2, 0)
-		(we.shape as BoxShape3D).size = Vector3(1, 4, 110)
+		we.position = Vector3(57.5, 2, 0)
+		(we.shape as BoxShape3D).size = Vector3(1, 4, 76)
 
 
 func _hide_audience() -> void:

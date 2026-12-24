@@ -232,7 +232,7 @@ func write_diag_report() -> void:
 		anim_pos = _anim.current_animation_position
 		anim_len = _anim.current_animation_length
 	var lines: PackedStringArray = [
-		"=== MBAPPE GAME LIVE REPORT (v49 MCP screen) ===",
+		"=== MBAPPE GAME LIVE REPORT (v51 MCP screen) ===",
 		"player pos: (%.2f, %.2f, %.2f)" % [global_position.x, global_position.y, global_position.z],
 		"player speed: %.2f m/s | sprint held: %s" % [speed, str(_sprint_held)],
 		"ball pos: (%.2f, %.2f, %.2f)" % [bpos.x, bpos.y, bpos.z],

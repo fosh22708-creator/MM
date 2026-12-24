@@ -131,9 +131,10 @@ func _kill_line_shimmer() -> void:
 
 func _process(delta: float) -> void:
 	_update_net_ripples()
-	# v49 "MCP screen": write the live text report every 2 seconds.
+	# v51 "MCP screen": write the live text report every 5 seconds (was 2s -
+	# file I/O was hitching the phone).
 	_diag_timer += delta
-	if _diag_timer > 2.0:
+	if _diag_timer > 5.0:
 		_diag_timer = 0.0
 		var pl := get_tree().get_first_node_in_group("player")
 		if pl != null and pl.has_method("write_diag_report"):

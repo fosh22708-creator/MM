@@ -7,11 +7,16 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v50 - Calm Ball"
+const VERSION_BADGE := "PES v51 - Light MCP"
 const SPRINT_RADIUS: float = 92.0
 
 var diag_line: String = ""
 var dbg_player: Node3D = null
+var _diag_path: String = ""  # cached ONCE (was computed every frame - FREEZE!)
+var _redraw_acc: float = 0.0  # v51: throttled redraw (was every frame!)
+var _mcp_on: bool = true  # v51: triple-tap badge toggles the MCP overlay
+var _badge_taps: int = 0
+var _badge_tap_t: float = 0.0
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
 var _joy_center: Vector2 = Vector2.ZERO
@@ -30,13 +35,24 @@ func _ready() -> void:
 	_tex_base = _load_png("res://textures/joy_base.png")
 	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
+	_diag_path = ProjectSettings.globalize_path("res://diag.txt")  # cache once!
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
 
 
-func _process(_delta: float) -> void:
-	# Refresh the FPS meter live (cheap: a few draw calls).
-	queue_redraw()
+func _process(delta: float) -> void:
+	# v51 LIGHT: redraw at ~15Hz instead of every frame (the MCP debug made
+	# per-frame redraws heavy = the freeze the user reported).
+	_redraw_acc += delta
+	if _redraw_acc >= 0.066:
+		_redraw_acc = 0.0
+		queue_redraw()
+	# v51: triple-tap timer for the MCP overlay kill switch.
+	if _badge_taps > 0:
+		_badge_tap_t += delta
+		if _badge_tap_t > 0.6:
+			_badge_taps = 0
+			_badge_tap_t = 0.0
 
 
 func _load_sprint_tex() -> void:
@@ -129,6 +145,10 @@ func _draw_mcp_debug(font: Font) -> void:
 	# GREEN ring = where the ball SHOULD be (the dribble target).
 	# BLUE line = the ball's real velocity. RED ring = the ball itself.
 	# YELLOW ring flash = the moment a foot kicked the ball.
+	if not _mcp_on:
+		draw_string(font, Vector2(18.0, 96.0), "MCP: OFF (triple-tap badge)",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.7, 0.4, 0.9))
+		return
 	if dbg_player == null or not is_instance_valid(dbg_player):
 		dbg_player = get_tree().get_first_node_in_group("player")
 	if dbg_player == null:
@@ -160,9 +180,8 @@ func _draw_mcp_debug(font: Font) -> void:
 	lines = "MCP | run:%.1f ballv:%.1f dist:%.2f kicks:%d" % [speed, ball_speed, bdist, kicks]
 	draw_string(font, Vector2(18.0, 96.0), lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
 			Color(0.4, 1.0, 0.9, 0.95))
-	# Show the FULL diag.txt path on screen (so you find it instantly!)
-	var diag_path: String = ProjectSettings.globalize_path("res://diag.txt")
-	draw_string(font, Vector2(18.0, 122.0), "diag: " + diag_path,
+	# Show the FULL diag.txt path on screen (cached once - cheap!)
+	draw_string(font, Vector2(18.0, 122.0), "diag: " + _diag_path,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.95, 1.0, 0.9))
 	if ball != null:
 		var bpos: Vector3 = ball.global_position
@@ -192,7 +211,15 @@ func _draw_mcp_debug(font: Font) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if _sprint_rect.has_point(event.position) and _sprint_id == -1:
+			# v51: triple-tap the version badge (top-left) = MCP overlay ON/OFF
+			if event.position.y < 44.0 and event.position.x < 420.0:
+				_badge_taps += 1
+				_badge_tap_t = 0.0
+				if _badge_taps >= 3:
+					_badge_taps = 0
+					_mcp_on = not _mcp_on
+					queue_redraw()
+			elif _sprint_rect.has_point(event.position) and _sprint_id == -1:
 				# The انطلاق button takes priority - HOLD = MAXIMUM speed!
 				_sprint_id = event.index
 				_sprint_pressed = true

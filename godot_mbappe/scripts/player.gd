@@ -15,7 +15,7 @@ var _model_pivot: Node3D = null
 var _input_vec: Vector2 = Vector2.ZERO
 var _sprint_held: bool = false  # hold the انطلاق button = maximum speed
 var _anim_state: String = ""
-var _dribble_cd: float = 0.0
+var _last_step: int = -1  # v48: foot-synced dribble step tracking
 
 
 func _ready() -> void:
@@ -115,10 +115,13 @@ func _process(_delta: float) -> void:
 
 
 func _dribble_ball(_delta: float) -> void:
-	# v47 PES CLOSE CONTROL (نظام بيس - الكرة تحت قدميه): the ball stays TIGHT
-	# under/at the feet like real PES close-control dribbling - never far
-	# ahead! Continuous forces (Godot docs) + visible rolling torque
-	# (godot-mcp ball tutorial) + the ball's own grass damping.
+	# v48 REAL FOOT DRIBBLE (الرجلين تضربان الكرة فعلياً - بحث محترفين):
+	# pronane/c_games "dribble touches in sync with the feet - the leg meets
+	# the ball" (eFootball 27 / FC 25 standard); koachfootball "touch it
+	# almost every step, ALTERNATING LEFT AND RIGHT"; Journal of Sports
+	# Sciences "faster players have higher foot-ball cadence (2.3-3.0/s)".
+	# The ball is moved by REAL alternating foot kicks synced to the run
+	# cycle - no more magical force-gliding, no more bouncing around!
 	var ball := get_tree().get_first_node_in_group("ball")
 	if not (ball is RigidBody3D):
 		return
@@ -130,58 +133,56 @@ func _dribble_ball(_delta: float) -> void:
 	var fwd := Vector3(_model_pivot.global_transform.basis.z.x, 0.0,
 			_model_pivot.global_transform.basis.z.z).normalized()
 	var side := Vector3(-fwd.z, 0.0, fwd.x)
-	# The PES foot spot: right foot, just in front of the toes.
-	var foot_spot: Vector3 = global_position + fwd * 0.22 + side * 0.10
-	foot_spot.y = b.global_position.y
 	if speed < 0.4:
-		# STANDING: the ball rests RIGHT AT the feet (the PES look!).
+		# STANDING: the ball rests RIGHT AT the feet (the PES look).
+		var foot_spot: Vector3 = global_position + fwd * 0.22 + side * 0.10
+		foot_spot.y = b.global_position.y
 		if dist < 0.8:
 			var pull_idle: Vector3 = foot_spot - b.global_position
 			if pull_idle.length() > 0.03:
 				b.apply_central_force(pull_idle * 10.0)
 				b.sleeping = false
 		return
-	if dist > 2.5:
-		return  # the ball got away - it rests (real!)
-	# RUNNING: tight PES close control - the ball stays UNDER the feet!
-	var lead: float = clampf(0.20 + speed * 0.06, 0.20, 0.38)
-	var weave: float = sin(Time.get_ticks_msec() / 140.0) * 0.06
-	var target: Vector3 = global_position + fwd * lead + side * (0.08 + weave)
+	if dist > 0.95:
+		return  # too far to reach - the ball is away (real football!)
+	# Sync the touches to the RUN CYCLE - every step = ONE real foot kick!
+	if _anim != null and _anim.current_animation_length > 0.01:
+		var clip_len: float = _anim.current_animation_length
+		var phase: float = fmod(_anim.current_animation_position, clip_len)
+		var step: int = int(phase / (clip_len * 0.5))  # two steps per cycle
+		if step != _last_step:
+			_last_step = step
+			_foot_kick(b, fwd, side, step, speed)
+	# Tiny safety guidance ONLY (the real KICKS move the ball, not magic):
+	var lead: float = clampf(0.22 + speed * 0.05, 0.22, 0.36)
+	var target: Vector3 = global_position + fwd * lead + side * 0.05
 	target.y = b.global_position.y
 	var pull: Vector3 = target - b.global_position
-	# Strong tight pull + gentle forward roll - glued but never stuck:
-	b.apply_central_force(pull * 12.0 + fwd * speed * 0.45)
-	# Visible rolling spin (godot-mcp: "a central force alone mostly slides"):
+	if pull.length() > 0.05 and dist < 0.95:
+		b.apply_central_force(pull * 2.5)
+	b.sleeping = false
+
+
+func _foot_kick(b: RigidBody3D, fwd: Vector3, side: Vector3, step: int,
+		speed: float) -> void:
+	# ONE real foot kick - alternating RIGHT and LEFT foot (بقدمين!):
+	var foot_sign: float = 1.0 if step == 0 else -1.0  # right foot, left foot
+	var lead: float = clampf(0.22 + speed * 0.05, 0.22, 0.36)
+	var spot: Vector3 = global_position + fwd * lead + side * (0.12 * foot_sign)
+	spot.y = b.global_position.y
+	var kick_dir: Vector3 = spot - b.global_position
+	kick_dir.y = 0.0
+	if kick_dir.length() < 0.03:
+		kick_dir = fwd + side * (0.12 * foot_sign)
+	kick_dir = kick_dir.normalized()
+	var power: float = (1.2 + speed * 1.1) * b.mass
+	b.apply_central_impulse(kick_dir * power + Vector3(0.0, 0.05 * b.mass, 0.0))
+	# Rolling spin from the kick so it rolls visibly (not slides):
 	var roll_dir := Vector3(b.linear_velocity.x, 0.0, b.linear_velocity.z)
 	if roll_dir.length() > 0.05:
 		roll_dir = roll_dir.normalized()
 		b.apply_torque(Vector3(roll_dir.z, 0.0, -roll_dir.x) * 2.0)
-	b.sleeping = false  # keep it responsive while dribbling
-
-
-func reload_anim() -> void:
-	# v44: re-bind the AnimationPlayer after the model is swapped live.
-	_model_pivot = get_node_or_null("ModelPivot")
-	if _model_pivot != null:
-		_anim = _find_anim_player(_model_pivot)
-	else:
-		_anim = null
-	_anim_state = ""
-	if _anim == null:
-		return
-	if _anim.has_animation("Run"):
-		var clip := _anim.get_animation("Run")
-		clip.loop_mode = Animation.LOOP_LINEAR
-	if _anim.has_animation("Run_Fast"):
-		var cf := _anim.get_animation("Run_Fast")
-		cf.loop_mode = Animation.LOOP_LINEAR
-	if _anim.has_animation("Dribble_Stand"):
-		var ci := _anim.get_animation("Dribble_Stand")
-		ci.loop_mode = Animation.LOOP_LINEAR
-		_anim.play("Dribble_Stand")
-		_anim.speed_scale = 1.0
-		_anim_state = "Dribble_Stand"
-	print("[Player] animation library ready: %d clips" % _anim.get_animation_list().size())
+	b.sleeping = false
 
 
 func _set_loop(clip_name: String) -> void:

@@ -18,6 +18,7 @@ var _sprint_id: int = -1
 var _sprint_pressed: bool = false
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
+var diag_line: String = ""
 
 var _ui: float = 1.0
 var _tex_base: Texture2D
@@ -106,11 +107,19 @@ func _draw() -> void:
 				Rect2(sp_center - Vector2(sr2, sr2), Vector2(sr2, sr2) * 2.0),
 				false, Color(1.0, 1.0, 1.0, 0.97 if _sprint_pressed else 0.90))
 	else:
-		draw_circle(sp_center, sp_r * sp_scale, Color(0.25, 0.27, 0.3, 0.8))
+		draw_circle(sp_center, sp_r * sp_scale, Color(0.22, 0.24, 0.27, 0.85))
 		draw_arc(sp_center, sp_r * sp_scale, 0.0, TAU, 64, Color(0.85, 0.87, 0.9, 0.9), 3.0)
+	# The word انطلاق is ALWAYS drawn (even if the image is missing).
+	draw_string(font, sp_center + Vector2(-sp_r, 8.0), "انطلاق",
+			HORIZONTAL_ALIGNMENT_CENTER, sp_r * 2.0, int(30.0 * _ui),
+			Color(1.0, 1.0, 1.0, 0.98))
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
+	# On-screen diagnostics (top-left) - tells us what landed on the phone.
+	if diag_line != "":
+		draw_string(font, Vector2(18.0, 66.0), diag_line,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.9, 0.4, 0.95))
 
 
 func _input(event: InputEvent) -> void:

@@ -309,7 +309,7 @@ func _make_net_textures() -> Array:
 	var r: float = 16.0  # BIG hexes ~11cm - clearly hexagonal at any distance
 	var w: float = sqrt(3.0) * r
 	var h: float = 1.5 * r
-	var cord: int = 2  # thicker visible cords (5px) like real nets
+	var cord: int = 1  # thin elegant cords (World Cup spec: 3.5mm on 120mm)
 	var cols: int = int(ceil(float(size) / w)) + 2
 	var rows: int = int(ceil(float(size) / h)) + 2
 	var knots: Array[Vector2] = []
@@ -479,7 +479,7 @@ func _add_rope(parent: Node3D, mat: Material, a: Vector3, b: Vector3) -> void:
 	# Thin tension cord stretched between two points (pro goal detail).
 	var rope := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(0.035, 0.035, a.distance_to(b))
+	box.size = Vector3(0.010, 0.010, a.distance_to(b))  # ~6mm pro cord look
 	rope.mesh = box
 	rope.material_override = mat
 	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

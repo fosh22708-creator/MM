@@ -66,7 +66,8 @@ func _fix_stadium() -> void:
 		if spring != null:
 			spring.collision_mask = 0
 	_add_blob_shadow()
-	print("[Visuals] stadium fixes v33: no tremor (floor+interpolation), gaps closed, no shimmer")
+	_add_goal_nets()
+	print("[Visuals] stadium fixes v34: goal nets installed, no tremor, no shimmer")
 
 
 func _fix_ground_collider() -> void:
@@ -114,6 +115,136 @@ func _kill_line_shimmer() -> void:
 			if bm != null:
 				bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	print("[Visuals] shimmer recipe v32: aniso 4x + viewport bias 0.25 + fsr sharpness 0.7")
+
+
+func _add_goal_nets() -> void:
+	# Professional goal nets fitted to the exact stadium frame geometry:
+	# mouth at x=+-52.5 (7.32 x 2.44 m), net support frame at x=+-55.5.
+	if get_node_or_null("GoalNets") != null:
+		return
+	var nets := Node3D.new()
+	nets.name = "GoalNets"
+	add_child(nets)
+	var mat: Material = _make_net_material()
+	for side: float in [-1.0, 1.0]:
+		_add_net_for_goal(nets, mat, side)
+	print("[Visuals] professional nets added to both goals")
+
+
+func _make_net_material() -> Material:
+	# Alpha scissor = the documented best mode for nets/fences on mobile:
+	# fast, no sorting issues, writes depth correctly.
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _make_net_texture()
+	mat.albedo_color = Color(0.95, 0.95, 0.95, 1.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.3
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # visible from both sides
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.1  # matte cords
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	return mat
+
+
+func _make_net_texture() -> ImageTexture:
+	# Procedural tileable net: white cords on transparent, 1m x 1m tile
+	# with 8x8 squares = 12.5cm real net squares.
+	var size: int = 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1.0, 1.0, 1.0, 0.0))
+	var cell: int = 16  # 8 squares per meter
+	var cord: int = 2  # ~1.5cm cords
+	for y: int in range(size):
+		for x: int in range(size):
+			var on_h: bool = (y % cell) < cord
+			var on_v: bool = (x % cell) < cord
+			if on_h or on_v:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+	img.generate_mipmaps()  # no shimmering cords at distance
+	return ImageTexture.create_from_image(img)
+
+
+func _add_net_for_goal(parent: Node3D, mat: Material, side: float) -> void:
+	# side -1 = left goal, +1 = right goal (goals sit on the X axis).
+	var xf: float = side * 52.52  # just inside the front goal posts
+	var xb: float = side * 55.42  # just inside the rear net support frame
+	var hw_mouth: float = 3.62    # half goal width at the mouth (7.32/2)
+	var hw_back: float = 4.28     # half width at the rear frame
+	var h_mouth: float = 2.42     # under the crossbar
+	var h_back: float = 2.84      # under the rear frame top bar
+	var sag_out: float = side * 0.22  # back net bulges away from the pitch
+
+	# Back net: vertical, bulging outward in the middle.
+	_add_sagged_panel(parent, mat,
+		Vector3(xb, 0.02, -hw_back), Vector3(xb, 0.02, hw_back),
+		Vector3(xb, h_back, hw_back), Vector3(xb, h_back, -hw_back),
+		Vector3(sag_out, 0.0, 0.0))
+	# Top net: from crossbar sloping back up to the support frame,
+	# sagging down in the middle like a real net.
+	_add_sagged_panel(parent, mat,
+		Vector3(xf, h_mouth, -hw_mouth), Vector3(xf, h_mouth, hw_mouth),
+		Vector3(xb, h_back, hw_back), Vector3(xb, h_back, -hw_back),
+		Vector3(0.0, -0.12, 0.0))
+	# Side nets (trapezoids from mouth to rear frame), slight outward bulge.
+	for zs: float in [-1.0, 1.0]:
+		_add_sagged_panel(parent, mat,
+			Vector3(xf, 0.02, zs * hw_mouth), Vector3(xb, 0.02, zs * hw_back),
+			Vector3(xb, h_back, zs * hw_back), Vector3(xf, h_mouth, zs * hw_mouth),
+			Vector3(0.0, 0.0, zs * 0.08))
+
+
+func _add_sagged_panel(parent: Node3D, mat: Material, bl: Vector3, br: Vector3,
+		tr: Vector3, tl: Vector3, sag: Vector3) -> void:
+	# Subdivided quad with a parabolic sag in the middle - professional
+	# draped-net look. UVs are in meters so the net texture tiles at 1m.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx: int = 12
+	var ny: int = 8
+	var sag_len: float = sag.length()
+	var sag_dir: Vector3 = Vector3.ZERO
+	if sag_len > 0.0:
+		sag_dir = sag / sag_len
+	var w_m: float = bl.distance_to(br)
+	var h_m: float = bl.distance_to(tl)
+	for j: int in range(ny):
+		for i: int in range(nx):
+			var u0: float = float(i) / float(nx)
+			var u1: float = float(i + 1) / float(nx)
+			var v0: float = float(j) / float(ny)
+			var v1: float = float(j + 1) / float(ny)
+			var p00: Vector3 = _net_point(bl, br, tr, tl, u0, v0, sag_dir, sag_len)
+			var p10: Vector3 = _net_point(bl, br, tr, tl, u1, v0, sag_dir, sag_len)
+			var p11: Vector3 = _net_point(bl, br, tr, tl, u1, v1, sag_dir, sag_len)
+			var p01: Vector3 = _net_point(bl, br, tr, tl, u0, v1, sag_dir, sag_len)
+			st.set_uv(Vector2(u0 * w_m, v0 * h_m))
+			st.add_vertex(p00)
+			st.set_uv(Vector2(u1 * w_m, v0 * h_m))
+			st.add_vertex(p10)
+			st.set_uv(Vector2(u1 * w_m, v1 * h_m))
+			st.add_vertex(p11)
+			st.set_uv(Vector2(u0 * w_m, v0 * h_m))
+			st.add_vertex(p00)
+			st.set_uv(Vector2(u1 * w_m, v1 * h_m))
+			st.add_vertex(p11)
+			st.set_uv(Vector2(u0 * w_m, v1 * h_m))
+			st.add_vertex(p01)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+func _net_point(bl: Vector3, br: Vector3, tr: Vector3, tl: Vector3,
+		u: float, v: float, sag_dir: Vector3, sag_len: float) -> Vector3:
+	var top: Vector3 = tl.lerp(tr, u)
+	var bot: Vector3 = bl.lerp(br, u)
+	var p: Vector3 = bot.lerp(top, v)
+	p += sag_dir * (sag_len * sin(PI * u) * sin(PI * v))
+	return p
 
 
 func _add_blob_shadow() -> void:

@@ -28,7 +28,6 @@ func _ready() -> void:
 	_tex_base = _load_png("res://textures/joy_base.png")
 	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
-	_diag_path = ProjectSettings.globalize_path("res://diag.txt")  # cache once!
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
 

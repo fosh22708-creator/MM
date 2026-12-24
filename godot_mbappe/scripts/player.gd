@@ -171,12 +171,14 @@ func _dribble_ball(delta: float) -> void:
 		foot_sign = 1.0  # standing: ball rests at the RIGHT foot
 
 	# Ball position = right under the dribbling foot + small forward lead
-	var lead: float = clampf(0.16 + speed * 0.055, 0.16, 0.42)
+	# v57 PES dribble: ball runs CLEARLY IN FRONT of the running player
+	# (user: "من اركض تصير الكره امام الرجل او مثل بيس") - PES leads ~0.4-0.6m!
+	var lead: float = clampf(0.28 + speed * 0.09, 0.28, 0.62)
 	var side_off: float = 0.13 * foot_sign
 	var target: Vector3 = global_position + fwd * lead + side * side_off
-	# standing: pull the ball gently to rest at the right foot
+	# standing: ball rests right IN FRONT of the right foot (PES look)
 	if speed < 0.35:
-		target = global_position + fwd * 0.20 + side * 0.11
+		target = global_position + fwd * 0.26 + side * 0.11
 
 	# Take control of the ball (kinematic while dribbling!)
 	if not b.freeze:
@@ -194,8 +196,8 @@ func _dribble_ball(delta: float) -> void:
 	if moved > 0.0005:
 		var dir: Vector3 = (new_pos - flat_cur).normalized()
 		var axis: Vector3 = Vector3(dir.z, 0.0, -dir.x)
-		b.global_rotate(axis, moved / 0.18)  # ball radius 0.18 -> true rolling
-	b.global_position = Vector3(new_pos.x, 0.18 + bounce, new_pos.z)
+		b.global_rotate(axis, moved / 0.14)  # v57 ball radius 0.14 -> true rolling
+	b.global_position = Vector3(new_pos.x, 0.14 + bounce, new_pos.z)
 	b.linear_velocity = Vector3.ZERO
 	b.angular_velocity = Vector3.ZERO
 

@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v56 - Ball In Front"
+const VERSION_BADGE := "PES v57 - PES Ball Size"
 const SPRINT_RADIUS: float = 92.0
 
 var _joy_id: int = -1

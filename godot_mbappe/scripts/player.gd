@@ -28,6 +28,9 @@ func _ready() -> void:
 	if _anim.has_animation("Run"):
 		var clip := _anim.get_animation("Run")
 		clip.loop_mode = Animation.LOOP_LINEAR  # guarantee a looping run cycle
+	if _anim.has_animation("Run_Fast"):
+		var cf := _anim.get_animation("Run_Fast")
+		cf.loop_mode = Animation.LOOP_LINEAR  # fast run loops forever too
 	# v43: the game OPENS with the standing animation (تنطيط واقف).
 	if _anim.has_animation("Dribble_Stand"):
 		var idle_clip := _anim.get_animation("Dribble_Stand")
@@ -142,6 +145,31 @@ func _dribble_ball(delta: float) -> void:
 	b.apply_central_impulse(nudge * b.mass * 0.16)
 
 
+func reload_anim() -> void:
+	# v44: re-bind the AnimationPlayer after the model is swapped live.
+	_model_pivot = get_node_or_null("ModelPivot")
+	if _model_pivot != null:
+		_anim = _find_anim_player(_model_pivot)
+	else:
+		_anim = null
+	_anim_state = ""
+	if _anim == null:
+		return
+	if _anim.has_animation("Run"):
+		var clip := _anim.get_animation("Run")
+		clip.loop_mode = Animation.LOOP_LINEAR
+	if _anim.has_animation("Run_Fast"):
+		var cf := _anim.get_animation("Run_Fast")
+		cf.loop_mode = Animation.LOOP_LINEAR
+	if _anim.has_animation("Dribble_Stand"):
+		var ci := _anim.get_animation("Dribble_Stand")
+		ci.loop_mode = Animation.LOOP_LINEAR
+		_anim.play("Dribble_Stand")
+		_anim.speed_scale = 1.0
+		_anim_state = "Dribble_Stand"
+	print("[Player] animation library ready: %d clips" % _anim.get_animation_list().size())
+
+
 func _set_loop(clip_name: String) -> void:
 	var clip := _anim.get_animation(clip_name)
 	if clip != null:
@@ -168,8 +196,9 @@ func _update_animation() -> void:
 			if _anim.has_animation("Dribble_Stand"):
 				clip_name = "Dribble_Stand"
 		"SLOW":
-			if _anim.has_animation("Run_Slow"):
-				clip_name = "Run_Slow"
+			# v44: the PES slow-run clip is named "Run" (dribblerun_2_2).
+			if _anim.has_animation("Run"):
+				clip_name = "Run"
 		"FAST":
 			if _anim.has_animation("Run_Fast"):
 				clip_name = "Run_Fast"

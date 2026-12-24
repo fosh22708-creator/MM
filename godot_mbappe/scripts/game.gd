@@ -71,7 +71,8 @@ func _fix_stadium() -> void:
 	_add_goal_colliders()
 	_add_ball()
 	_place_kickoff()
-	print("[Visuals] PRO dribble v43: PES2021 ball at center + kickoff + dribble + sprint button")
+	_upgrade_player_model()
+	print("[Visuals] v44 ALL 46 MOVES: idle Dribble_Stand + slow Run + fast Run_Fast + 43 more")
 
 
 func _fix_ground_collider() -> void:
@@ -281,6 +282,38 @@ func _add_goal_colliders() -> void:
 			body.add_child(rs)
 		root.add_child(body)
 	print("[Visuals] iron posts + crossbar solid (no clipping)")
+
+
+func _find_anim_in(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node
+	for child: Node in node.get_children():
+		var found := _find_anim_in(child)
+		if found != null:
+			return found
+	return null
+
+
+func _upgrade_player_model() -> void:
+	# v44: install the all-46-moves Mbappe GLB live (same model + every PES clip).
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl == null:
+		return
+	var pivot := pl.get_node_or_null("ModelPivot") as Node3D
+	if pivot == null:
+		return
+	var anim := _find_anim_in(pivot)
+	if anim != null and anim.has_animation("Dribble_Stand") and anim.has_animation("Run_Fast"):
+		return  # the new model is already installed
+	var model := _load_glb("res://models/player_110718_mbappe.glb")
+	if model == null:
+		return
+	for child: Node in pivot.get_children():
+		pivot.remove_child(child)
+		child.queue_free()
+	pivot.add_child(model)
+	pl.call("reload_anim")
+	print("[Visuals] all-46-moves Mbappe model installed live")
 
 
 func _add_ball() -> void:

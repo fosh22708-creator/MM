@@ -7,9 +7,10 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v43 - Pro Dribble"
+const VERSION_BADGE := "PES v44 - All 46 Moves"
 const SPRINT_RADIUS: float = 92.0
 
+var diag_line: String = ""
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
 var _joy_center: Vector2 = Vector2.ZERO
@@ -18,7 +19,6 @@ var _sprint_id: int = -1
 var _sprint_pressed: bool = false
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
-var diag_line: String = ""
 
 var _ui: float = 1.0
 var _tex_base: Texture2D

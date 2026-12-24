@@ -7,7 +7,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v54 - Real PES Ball"
+const VERSION_BADGE := "PES v55 - Snapshot Eyes"
 const SPRINT_RADIUS: float = 92.0
 
 var _joy_id: int = -1
@@ -16,6 +16,8 @@ var _joy_center: Vector2 = Vector2.ZERO
 var _swipe_id: int = -1
 var _sprint_id: int = -1
 var _sprint_pressed: bool = false
+var _snap_msg: String = ""  # v55: snapshot status message
+var _snap_timer: float = 0.0  # v55: message timer
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
 
@@ -32,8 +34,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_update_layout)
 
 
-func _process(_delta: float) -> void:
-	# v54: MCP COMPLETELY REMOVED - clean game HUD only.
+func _process(delta: float) -> void:
+	# v55: simple redraw for FPS meter + snapshot message countdown.
+	if _snap_timer > 0.0:
+		_snap_timer -= delta
 	queue_redraw()
 
 
@@ -54,6 +58,27 @@ func _load_png(path: String) -> Texture2D:
 	if img.load(ProjectSettings.globalize_path(path)) != OK:
 		return null
 	return ImageTexture.create_from_image(img)
+
+
+func _take_snapshot() -> void:
+	# v55 "EYES" (solution for "you cannot see"): ONE TAP saves a real
+	# screenshot + a full state report - send both in chat and I SEE the game!
+	var dir: String = ProjectSettings.globalize_path("res://")
+	var img_path: String = dir + "shot.png"
+	var txt_path: String = dir + "shot.txt"
+	var img: Image = get_viewport().get_texture().get_image()
+	var ok_png: bool = false
+	if img != null:
+		ok_png = img.save_png(img_path) == OK
+	var pl: Node = get_tree().get_first_node_in_group("player")
+	if pl != null and pl.has_method("write_diag_report"):
+		pl.call("write_diag_report")
+	var msg: String = "SAVED: " + img_path + " + shot.txt - send both in chat!"
+	if not ok_png:
+		msg = "PNG failed - shot.txt saved: " + txt_path
+	_snap_msg = msg
+	_snap_timer = 12.0
+	print("[AI Link] SNAPSHOT: " + msg)
 
 
 func _update_layout() -> void:
@@ -115,13 +140,28 @@ func _draw() -> void:
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
-	# v54: MCP screen REMOVED - clean game HUD only.
+	# v55 "EYES": snapshot button (top-right) - ONE TAP = screenshot + report!
+	var snap_center: Vector2 = Vector2(size.x - 78.0, 78.0)
+	var snap_r: float = 46.0 * _ui
+	draw_circle(snap_center, snap_r, Color(0.1, 0.12, 0.16, 0.72))
+	draw_arc(snap_center, snap_r, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.85), 2.5)
+	draw_string(font, snap_center + Vector2(-snap_r, 10.0), "SHOT",
+			HORIZONTAL_ALIGNMENT_CENTER, snap_r * 2.0, int(22.0 * _ui),
+			Color(1.0, 1.0, 1.0, 0.95))
+	# snapshot status message (shows the exact file paths!)
+	if _snap_timer > 0.0 and _snap_msg != "":
+		draw_string(font, Vector2(18.0, size.y - 40.0), _snap_msg,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.5, 1.0, 0.6, 0.98))
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if _sprint_rect.has_point(event.position) and _sprint_id == -1:
+			# v55: SHOT button (top-right) = screenshot + full state report!
+			var snap_c: Vector2 = Vector2(size.x - 78.0, 78.0)
+			if event.position.distance_to(snap_c) < 60.0:
+				_take_snapshot()
+			elif _sprint_rect.has_point(event.position) and _sprint_id == -1:
 				# The انطلاق button takes priority - HOLD = MAXIMUM speed!
 				_sprint_id = event.index
 				_sprint_pressed = true

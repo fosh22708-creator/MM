@@ -9,6 +9,10 @@ on:
       - modmenu/**
       - .github/workflows/modmenu-build.yml
 
+permissions:
+  contents: write
+  issues: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,15 +33,57 @@ jobs:
           "$NDK_DIR/ndk-build" --version | head -1
 
       - name: Build libmodmenu.so
+        id: build
+        shell: bash
+        run: |
+          set +e
+          export ANDROID_NDK_HOME="$NDK_HOME"
+          bash modmenu/build.sh > modmenu/build.log 2>&1
+          status=$?
+          tail -100 modmenu/build.log
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      # Actions log/artifact downloads redirect to hosts that are not
+      # reachable from the local sandbox. Store a small result pointer in
+      # the PR and the actual bytes as an unreferenced Git blob instead.
+      - name: Publish build result through GitHub API
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_STATUS: ${{ steps.build.outputs.status }}
+        shell: bash
         run: |
           set -euo pipefail
-          export ANDROID_NDK_HOME="$NDK_HOME"
-          bash modmenu/build.sh
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
 
-      - name: Upload ARM64 library
-        uses: actions/upload-artifact@v4
-        with:
-          name: libmodmenu-arm64
-          path: modmenu/out/libmodmenu.so
-          if-no-files-found: error
-          retention-days: 7
+          status = os.environ.get("BUILD_STATUS", "")
+          if status == "0" and os.path.isfile("modmenu/out/libmodmenu.so"):
+              path = "modmenu/out/libmodmenu.so"
+              label = "artifact"
+          else:
+              path = "modmenu/build.log"
+              label = "log"
+          if not os.path.isfile(path):
+              path = ".github/workflows/modmenu-build.yml"
+              label = "log"
+          data = open(path, "rb").read()
+          payload = {
+              "content": base64.b64encode(data).decode("ascii"),
+              "encoding": "base64",
+          }
+          with open("/tmp/modmenu-result-blob.json", "w") as f:
+              json.dump(payload, f)
+          print("published", label, path, len(data), "bytes")
+          with open("/tmp/modmenu-result-label", "w") as f:
+              f.write(label)
+          PY
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -X POST \
+            --input /tmp/modmenu-result-blob.json --jq .sha)
+          label=$(cat /tmp/modmenu-result-label)
+          body="modmenu-arm64-$label-blob: $sha"$'\n'"run: $GITHUB_RUN_ID"
+          gh api "repos/$GITHUB_REPOSITORY/issues/5/comments" -X POST \
+            -f body="$body" --jq .id

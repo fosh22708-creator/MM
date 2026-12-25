@@ -15,7 +15,7 @@ var _model_pivot: Node3D = null
 var _input_vec: Vector2 = Vector2.ZERO
 var _sprint_held: bool = false
 var _shoot_cooldown: float = 0.0  # v60: ball flies free after a shot
-var _shot_index: int = 0  # v60: cycle real PES shot animations  # hold the انطلاق button = maximum speed
+var _shot_index: int = 0  # v60: cycle real PES shot animations
 var _anim_state: String = ""
 var _last_step: int = -1  # v48: foot-synced dribble step tracking
 var _kick_count: int = 0  # v49: MCP-screen diagnostics

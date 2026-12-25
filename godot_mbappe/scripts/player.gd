@@ -181,10 +181,6 @@ func _dribble_ball(delta: float) -> void:
 	# frame right at the dribbling foot, moving WITH the run cycle. NO spring
 	# forces, NO kick impulses, NO oscillation - the ball GLUES under the feet.
 	# Physics (the approved v46 feel) takes over ONLY when the ball is lost.
-	# v60: right after a SHOT the ball flies FREE (physics!) - no glue!
-	if _shoot_cooldown > 0.0:
-		_shoot_cooldown -= delta
-		return
 	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
 	if ball == null:
 		return

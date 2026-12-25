@@ -277,13 +277,45 @@ std::string ReadFString(uintptr_t addr) {
 }
 
 // ---------------------------------------------------------------------
-// GetHealth: صحة اللاعب — TODO.
+// GetHealth: صحة اللاعب الحقيقية — Pawn → HealthComponent → Stats_Health@0x38
 // مكتبة Gameloft تضيف مكوّن صحة خاص باللعبة على الأغلب. من IDA:
 // دوّر اسم كلاس الصحة بالـ name pool ("Health..." مثلاً) ← دالة
 // التسجيل ← أوفسيتات الحقول، ثم اجلب المكوّن من OwnedComponents
 // واقرأ القيمة هنا. حالياً يرجّع -1 والراسم يتجاهل شريط الصحة.
 // ---------------------------------------------------------------------
-float GetHealth(uintptr_t /*actor*/) { return -1.f; }
+float GetHealth(uintptr_t actor) {
+    if (!actor) return -1.f;
+    const uintptr_t cands[] = {
+        Offsets::Pawn_HealthComponent_Cand1,
+        Offsets::Pawn_HealthComponent_Cand2,
+        Offsets::Pawn_HealthComponent_Cand3,
+    };
+    for (uintptr_t off : cands) {
+        uintptr_t hc = RPtr(actor + off);
+        if (!hc) continue;
+        float maxHp = RF32(hc + Offsets::Stats_MaxHealth);
+        float hp = RF32(hc + Offsets::Stats_Health);
+        if (maxHp > 1.f && maxHp < 100000.f && hp >= 0.f && hp <= maxHp * 1.5f)
+            return hp;
+    }
+    return -1.f;
+}
+
+float GetMaxHealth(uintptr_t actor) {
+    if (!actor) return -1.f;
+    const uintptr_t cands[] = {
+        Offsets::Pawn_HealthComponent_Cand1,
+        Offsets::Pawn_HealthComponent_Cand2,
+        Offsets::Pawn_HealthComponent_Cand3,
+    };
+    for (uintptr_t off : cands) {
+        uintptr_t hc = RPtr(actor + off);
+        if (!hc) continue;
+        float maxHp = RF32(hc + Offsets::Stats_MaxHealth);
+        if (maxHp > 1.f && maxHp < 100000.f) return maxHp;
+    }
+    return -1.f;
+}
 
 } // namespace
 
@@ -363,10 +395,18 @@ void Draw() {
             dl->AddRect(p1, p2, boxCol, 0.f, 0, 1.6f);
         }
 
-        // شريط الصحة (يظهر فقط إذا فعّلت GetHealth)
+        // Snaplines: خط من أسفل الشاشة لكل لاعب
+        if (cfg.espSnaplines) {
+            ImVec2 bottom(disp.x * 0.5f, disp.y);
+            dl->AddLine(bottom, ImVec2(cx, p2.y), IM_COL32(255, 200, 0, 160), 1.4f);
+        }
+
+        // شريط الصحة (الأوفسيتات الحقيقية: Stats_MaxHealth@0x34 / Stats_Health@0x38)
         float hp = GetHealth(pawn);
-        if (hp >= 0.f && cfg.espBoxes) {
-            float frac = hp > 100.f ? 1.f : hp / 100.f; // عدّل 100 حسب أقصى صحة بنسختك
+        float maxHp = GetMaxHealth(pawn);
+        if (hp >= 0.f && cfg.espHealthBar) {
+            float frac = (maxHp > 0.f) ? (hp / maxHp) : (hp > 100.f ? 1.f : hp / 100.f);
+            if (frac > 1.f) frac = 1.f; if (frac < 0.f) frac = 0.f;
             float barTop = p2.y - height * frac;
             dl->AddRectFilled(ImVec2(p1.x - 6.f, p1.y), ImVec2(p1.x - 3.f, p2.y), IM_COL32(0, 0, 0, 200));
             dl->AddRectFilled(ImVec2(p1.x - 6.f, barTop), ImVec2(p1.x - 3.f, p2.y),

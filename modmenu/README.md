@@ -56,13 +56,57 @@ modmenu/out/libmodmenu.so
 
 ## 2) مراجعة الأوفسيتات
 
-المستخرج بديل عن العمل اليدوي، و**IDA Pro يبقى خطوة التحقق الموصى بها**:
+### المستخرج الشامل (الجديد) — dump_everything.py
+
+يستخرج من `libUE4.so` كل شي ممكن بملف txt واحد:
+
+```bash
+python3 modmenu/tools/dump_everything.py /path/to/libUE4.so out.txt
+```
+
+يطلع: 81,546 اسم مفكوك، 105,383 خاصية بأوفسيتاتها، 121 دالة UE4 قياسية
+بعناوين native ومعاملاتها، 86 دالة SAFL مخصصة للعبة، وكل رموز dynsym.
+
+**النتائج المستخرجة من libUE4.so الحقيقية (نسخة 196MB — محفوظة بـ `libUE4_dump.txt`):**
+
+| الخاصية | الأوفسيت | المكان |
+|---|---|---|
+| Health / MaxHealth | 0x38 / 0x34 | StatsComponent |
+| MaxWalkSpeed | 0x19c | CharacterMovementComponent |
+| WalkSpeed/RunSpeed/SprintSpeed | 0x1890-0x1898 | Pawn/Character |
+| VehicleSpeed | 0x25c | Vehicle |
+| CurrentAmmo | 0x390 | BatteryWeapon |
+| GWorld slot | 0xbb17e30 | (مؤكّد) |
+
+**دوال اللعبة المخصصة SAFL_* بعناوينها الحقيقية:**
+
+```text
+SAFL_Health_SetInvulnerable = 0x6b4d170   ← God Mode
+SAFL_Health_IsAlive         = 0x6b48ef8
+SAFL_Wanted_SetLevel        = 0x6b4f23c   ← مستوى المطلوبية
+SAFL_Wanted_IgnorePlayer    = 0x6b480e0   ← الشرطة تتجاهلك
+SAFL_Car_Speed              = 0x6b46d18
+SAFL_Weapon_SetDamage       = 0x6a6c5a0   ← ضرر السلاح
+Func_K2_GetActorLocation    = 0x717f8ec
+Func_GetHealth              = 0x66b61a0
+```
+
+البنية المؤكدة لسجل UFunction (أثبتناها بفحص ثنائي):
+
+```text
+سجل UFunction = slot الاسم - 0x18
+  +0x48: FunctionFlags (uint32)
+  +0x50: معاملات الدالة (اسم كل معامل)
+  +0x78: Func (FNativeFuncPtr) — مؤشر الكود الحقيقي
+```
+
+المستخرج القديم (الأوفسيتات الأساسية للـ ESP) موجود أيضاً:
 
 ```bash
 python3 modmenu/tools/extract_offsets.py /path/to/libUE4.so
 ```
 
-قارن الناتج مع `jni/Offsets.h` وحدّثه إذا اختلفت نسخة اللعبة. ميزات God Mode/السرعة/الذخيرة ما زالت تحتاج أوفسيتات ودوال خاصة؛ لا تعتبرها جاهزة لمجرد وجود أزرارها.
+قارن الناتج مع `jni/Offsets.h` وحدّثه إذا اختلفت نسخة اللعبة.
 
 ## 3) الربط بـ `libUE4.so`
 

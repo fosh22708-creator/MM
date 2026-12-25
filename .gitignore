@@ -3,3 +3,6 @@ dist/
 *.blend1
 __pycache__/
 tools/
+
+# Godot editor cache (never commit!)
+godot_mbappe/.godot/

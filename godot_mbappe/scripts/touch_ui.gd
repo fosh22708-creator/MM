@@ -17,6 +17,8 @@ var _swipe_id: int = -1
 var _sprint_id: int = -1
 var _sprint_pressed: bool = false
 var _snap_msg: String = ""  # v55: snapshot status message
+var _shoot_rect: Rect2 = Rect2()  # v60: SHOOT button area
+var _shoot_pressed: bool = false  # v60: visual feedback
 var _snap_timer: float = 0.0  # v55: message timer
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
@@ -152,6 +154,17 @@ func _draw() -> void:
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
+	# v60 SHOOT button - PES Mobile pattern: circle ABOVE the sprint button!
+	var sh_center: Vector2 = Vector2(size.x - 190.0, size.y - 190.0)
+	var sh_r: float = 62.0 * _ui
+	_shoot_rect = Rect2(sh_center - Vector2(sh_r, sh_r), Vector2(sh_r, sh_r) * 2.0)
+	var sh_scale: float = 0.90 if _shoot_pressed else 1.0
+	draw_circle(sh_center, sh_r * sh_scale, Color(0.16, 0.18, 0.22, 0.88))
+	draw_arc(sh_center, sh_r * sh_scale, 0.0, TAU, 56, Color(1.0, 0.85, 0.3, 0.95), 3.0)
+	draw_string(font, sh_center + Vector2(-sh_r, 10.0), "تسديد",
+			HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
+			Color(1.0, 0.95, 0.8, 1.0))
+
 	# v55 "EYES": snapshot button (top-right) - ONE TAP = screenshot + report!
 	var snap_center: Vector2 = Vector2(size.x - 78.0, 78.0)
 	var snap_r: float = 46.0 * _ui
@@ -169,6 +182,13 @@ func _draw() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			# v60: SHOOT button = REALISTIC SHOT toward the goal!
+			if _shoot_rect.has_point(event.position):
+				_shoot_pressed = true
+				var pl_sh: Node = get_tree().get_first_node_in_group("player")
+				if pl_sh != null and pl_sh.has_method("shoot"):
+					pl_sh.call("shoot")
+				queue_redraw()
 			# v55: SHOT button (top-right) = screenshot + full state report!
 			var snap_c: Vector2 = Vector2(size.x - 78.0, 78.0)
 			if event.position.distance_to(snap_c) < 60.0:
@@ -190,6 +210,9 @@ func _input(event: InputEvent) -> void:
 				if _swipe_id == -1:
 					_swipe_id = event.index
 		else:
+			if _shoot_pressed:
+				_shoot_pressed = false
+				queue_redraw()
 			if event.index == _sprint_id:
 				_sprint_id = -1
 				_sprint_pressed = false

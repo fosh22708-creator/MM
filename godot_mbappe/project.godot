@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Mbappe Runner PES v57 PES Ball Size"
+config/name="Mbappe Runner PES v60 Shooting"
 config/description="Third-person runner with the Mbappe eFootball model. Touch controls for mobile. Real stadium + professional lighting + 60fps tuning."
 run/main_scene="res://scenes/main.tscn"
 run/max_fps=0

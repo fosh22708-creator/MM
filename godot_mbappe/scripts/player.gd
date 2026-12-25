@@ -124,10 +124,6 @@ func shoot() -> void:
 	# PES shot animation + real ball strike toward the ACTUAL GOAL (X=+-52.5)!
 	if _shoot_cooldown > 0.0:
 		return  # one shot at a time
-	# v60: right after a SHOT the ball flies FREE (physics!) - no glue!
-	if _shoot_cooldown > 0.0:
-		_shoot_cooldown -= delta
-		return
 	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
 	if ball == null:
 		return
@@ -176,6 +172,10 @@ func shoot() -> void:
 
 
 func _dribble_ball(delta: float) -> void:
+	# v60 FIX: right after a SHOT the ball flies FREE (physics!) - no glue!
+	if _shoot_cooldown > 0.0:
+		_shoot_cooldown -= delta
+		return
 	# v54 "PES REAL SYSTEM" (how Konami/eFootball actually do it):
 	# WHILE DRIBBLING the ball is KINEMATIC - its position is COMPUTED every
 	# frame right at the dribbling foot, moving WITH the run cycle. NO spring

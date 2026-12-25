@@ -7,6 +7,7 @@
 > - خطر حظر الحساب أو الجهاز حقيقي. استخدم **حساب ثانوي فقط**، ولا تستخدم حسابك الأساسي.
 > - الأوفسيتات خاصة بنسخة `libUE4.so` بالضبط؛ أي تحديث للعبة يتطلب استخراج جديد.
 > - الكود بُني بنجاح، لكن لم يُختبر على جهاز اللعبة. احتفظ دائماً بالـ APK والأصول الأصلية.
+- بعض الألعاب تتحقق من توقيعها الأصلي عند الإقلاع وترفض النسخة المعدّلة.
 
 ## الملفات
 
@@ -18,9 +19,13 @@
 - `jni/imgui/` — Dear ImGui وOpenGL ES backend.
 - `tools/extract_offsets.py` — مستخرج الأوفسيتات من ELF (APS2 + أسماء مشفرة XOR-0x5C).
 - `link_to_ue4.py` — إضافة `libmodmenu.so` كـ `DT_NEEDED` عبر LIEF.
-- `build.sh` — بناء `libmodmenu.so` بـ Android NDK.
+- `build.sh` — بناء `libmodmenu.so` (NDK، أو zig بدون NDK تلقائياً).
+- `merge_apk.py` — دمج كامل: استخراج `libUE4.so` + حقن المكتبة + ربط `DT_NEEDED` + توقيع v2+v3.
+- `tools/apk_sign.py` — موقّع APK v2+v3 بدون Java (شهادة debug ذاتية).
 
 ## 1) البناء
+
+### أ) بـ Android NDK (الطريقة الرسمية)
 
 تحتاج Android NDK (يُفضّل r26 أو أحدث) وGNU Make:
 
@@ -29,13 +34,25 @@ cd modmenu
 ANDROID_NDK_HOME=/path/to/android-ndk-r26d bash build.sh
 ```
 
-الناتج:
+### ب) بـ zig بدون NDK (طريقة بديلة)
+
+إذا ما عندك NDK، `build.sh` يرجع تلقائياً للبناء بـ zig:
+
+```bash
+pip install ziglang   # مرة وحدة
+cd modmenu
+bash build.sh         # يبني بـ zig c++ -target aarch64-linux-musl
+```
+
+البناء يستخدم الهيدرات الموجودة في `sysroot_include/` (هيدرات `jni.h` و`android/log.h` و`GLES3`/`EGL`/`KHR`). zig يربط ضد musl بدل bionic، لكن الرموز الخارجية (JNI/EGL/OpenGL ES/log) تُحل وقت التشغيل داخل عملية اللعبة، فهذا مقبول لمكتبة `DT_NEEDED`.
+
+الناتج (من أي طريقة):
 
 ```text
 modmenu/out/libmodmenu.so
 ```
 
-البناء استخدم `arm64-v8a` وC++17 و16KB page alignment. إذا اللعبة تستخدم Vulkan بدلاً من OpenGL ES، الرسم الحالي ما راح يظهر؛ يلزم backend رسم مختلف.
+البناء يستخدم `arm64-v8a` وC++17 و16KB page alignment. إذا اللعبة تستخدم Vulkan بدلاً من OpenGL ES، الرسم الحالي ما راح يظهر؛ يلزم backend رسم مختلف.
 
 ## 2) مراجعة الأوفسيتات
 
@@ -80,15 +97,81 @@ lib/arm64-v8a/libmodmenu.so   # المكتبة المبنية
 
 constructor موجود في `libmodmenu.so` لأن `DT_NEEDED` لا يستدعي `JNI_OnLoad` بالضرورة.
 
-## 4) إكمال الـ APK
+## 4) دمج كل شيء بأمر واحد (بدون Java ولا apktool)
 
-الحزمة الجاهزة في مساحة العمل:
+`merge_apk.py` يسوي كل خطوات الدمج والاستخراج والتوقيع بأمر واحد:
 
-```text
-google_drive/modmenu-libs.zip
+```bash
+python3 modmenu/merge_apk.py --apk MirageCity.apk
 ```
 
-تحتوي الملفين أعلاه بالمسارات الصحيحة. لإنتاج APK قابل للتثبيت يلزم **الـ APK الرسمي الأصلي**؛ نستبدل بهاتين المكتبتين ثم نعيد `zipalign` و`apksigner` (أو apktool build + signing). بدون APK الأصلي لا يمكن إنشاء ملف تثبيت كامل.
+وش يسوي بالضبط:
+
+1. يفك الـ APK الأصلي (zip عادي — بدون apktool).
+2. يستخرج `lib/arm64-v8a/libUE4.so` ويحفظها بجانب الناتج.
+3. يشيل التوقيع القديم (`META-INF/*`).
+4. ينسخ `libmodmenu.so` داخل `lib/arm64-v8a/`.
+5. يضيف `libmodmenu.so` كـ `DT_NEEDED` داخل `libUE4.so` (عبر LIEF) —
+   فيتحمّل تلقائياً مع اللعبة **بدون أي باتش smali**.
+6. يعيد ترتيب الـ zip: مكتبات `.so` بدون ضغط وبمحاذاة 16KB (متطلبات Android 15+).
+7. يوقّع الناتج بـ APK Signature Scheme **v2+v3** (شهادة debug ذاتية)
+   ويتحقق من التوقيع فوراً.
+
+الناتج:
+
+```text
+MirageCity-modmenu.apk      # جاهز للتثبيت
+libUE4.so                   # المكتبة المستخرجة (ومربوطة بـ DT_NEEDED)
+MirageCity-modmenu.apk.cert.pem  # شهادة التوقيع (احتفظ بها)
+```
+
+خيارات إضافية:
+
+```bash
+python3 modmenu/merge_apk.py --apk game.apk \
+  --so modmenu/out/libmodmenu.so \      # مسار المكتبة المبنية
+  --out game-modmenu.apk \              # اسم الناتج
+  --no-link                             # لا تعدّل libUE4.so
+```
+
+متطلبات بايثون:
+
+```bash
+pip install lief cryptography apksigtool
+```
+
+> ⚠️ ملاحظة مهمة: بعض الألعاب تتحقق من توقيعها الأصلي عند الإقلاع (signature
+> check / Play Integrity) وترفض النسخة المعدّلة. اللعبة أونلاين فالحماية
+> سيرفر-سايد جزئياً. استخدم حساب ثانوي دائماً.
+
+### الطريقة البديلة (apktool + smali)
+
+إذا تبي باتش يدوي داخل smali:
+
+```bash
+apktool d MirageCity.apk -o decoded
+python3 modmenu/inject.py --decoded decoded --so modmenu/out/libmodmenu.so
+# بعدها حمّل المكتبة بـ loadLibrary داخل GameActivity.smali (شوف README)
+apktool b decoded -o modded.apk
+zipalign -p -f 4 modded.apk modded-aligned.apk
+apksigner sign --ks debug.keystore modded-aligned.apk
+```
+
+## 5) استخراج المكتبة لحالها
+
+إذا تبي `libUE4.so` فقط بدون دمج:
+
+```bash
+python3 modmenu/merge_apk.py --apk MirageCity.apk --no-link --no-sign --out /tmp/x.apk
+# الناتج libUE4.so بجانب /tmp/x.apk — أو استخرجها يدوياً:
+unzip -j MirageCity.apk lib/arm64-v8a/libUE4.so -d .
+```
+
+بعدها استخرج الأوفسيتات:
+
+```bash
+python3 modmenu/tools/extract_offsets.py libUE4.so
+```
 
 ## فحص سريع
 

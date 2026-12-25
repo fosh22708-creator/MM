@@ -1,14 +1,18 @@
 extends Control
-## PES/Konami-style touch UI: ONE fixed joystick zone on the left side.
-## No buttons. Analog speed: light push = jog, full push = sprint.
-## FLOATING joystick: touch anywhere (left OR right) - the base spawns under
-## your thumb. Full-screen control, perfect for right-handed play.
+## PES/Konami-style touch UI: fixed joystick on the left and PES buttons on
+## the right. Analog speed: light push = jog, full push = sprint.
+## Shoot is hold-to-charge; release to kick. Dash remains bottom-right.
 
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v61 - Renewed"
+const VERSION_BADGE := "PES v62 - Shoot Control"
 const SPRINT_RADIUS: float = 92.0
+const SHOT_CHARGE_SEC: float = 1.15
+const SHOOT_RADIUS: float = 76.0
+const SHOOT_X_RATIO: float = 0.884
+const SHOOT_Y_RATIO: float = 0.528
+const MIN_SHOT_POWER: float = 0.16
 
 var _joy_id: int = -1
 var _joy_vec: Vector2 = Vector2.ZERO
@@ -17,8 +21,13 @@ var _swipe_id: int = -1
 var _sprint_id: int = -1
 var _sprint_pressed: bool = false
 var _snap_msg: String = ""  # v55: snapshot status message
-var _shoot_rect: Rect2 = Rect2()  # v60: SHOOT button area
-var _shoot_pressed: bool = false  # v60: visual feedback
+var _shoot_rect: Rect2 = Rect2()
+var _shoot_pressed: bool = false
+var _shoot_id: int = -1
+var _shoot_power: float = 0.0
+var _shoot_center: Vector2 = Vector2.ZERO
+var _shoot_radius: float = SHOOT_RADIUS
+var _tex_shoot: Texture2D
 var _snap_timer: float = 0.0  # v55: message timer
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
@@ -32,20 +41,26 @@ func _ready() -> void:
 	_tex_base = _load_png("res://textures/joy_base.png")
 	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
+	_tex_shoot = _load_png("res://ui/shoot_button.png")
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
 
 
 func _process(delta: float) -> void:
-	# v55: simple redraw for FPS meter + snapshot message countdown.
+	# The power gauge charges only while the Shoot finger is held.
 	if _snap_timer > 0.0:
-		_snap_timer -= delta
+		_snap_timer = maxf(0.0, _snap_timer - delta)
+	if _shoot_pressed and _shoot_id >= 0:
+		_shoot_power = minf(1.0, _shoot_power + delta / SHOT_CHARGE_SEC)
+		if _shoot_power >= 1.0:
+			_finish_shoot()
 	queue_redraw()
 
 
 func _load_sprint_tex() -> void:
-	# Reload the sprint button texture live (AI Link payloads use this).
+	# Reload both button textures live (AI Link payloads use this).
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
+	_tex_shoot = _load_png("res://ui/shoot_button.png")
 	queue_redraw()
 
 
@@ -99,14 +114,21 @@ func _update_layout() -> void:
 	_ui = clampf(size.y / 720.0, 0.75, 1.7)
 	# Fixed base near the bottom-left corner (PES position).
 	_joy_center = Vector2(175.0 * _ui, size.y - 175.0 * _ui)
-	# The ONE button: انطلاق (sprint) - bottom-right, the exact PES Dash position.
+	# Dash stays bottom-right, matching the reference layout.
 	var sr: float = SPRINT_RADIUS * _ui
-	_sprint_rect = Rect2(Vector2(size.x - sr * 2.0 - 60.0 * _ui,
-			size.y - sr * 2.0 - 60.0 * _ui), Vector2(sr, sr) * 2.0)
+	var dash_center := Vector2(size.x * 0.878, size.y * 0.806)
+	_sprint_rect = Rect2(dash_center - Vector2(sr, sr), Vector2(sr, sr) * 2.0)
+	# Shoot is the upper-right PES button, above Dash and clear of it.
+	_shoot_radius = SHOOT_RADIUS * _ui
+	_shoot_center = Vector2(size.x * SHOOT_X_RATIO, size.y * SHOOT_Y_RATIO)
+	_shoot_rect = Rect2(_shoot_center - Vector2(_shoot_radius, _shoot_radius),
+			Vector2(_shoot_radius, _shoot_radius) * 2.0)
 	queue_redraw()
 
 
 func _draw() -> void:
+	if _shoot_rect.size == Vector2.ZERO or _sprint_rect.size == Vector2.ZERO:
+		_update_layout()
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(18.0, 34.0), VERSION_BADGE, HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
 			Color(1.0, 1.0, 1.0, 0.85))
@@ -135,7 +157,7 @@ func _draw() -> void:
 	else:
 		draw_circle(knob_pos, k, Color(1.0, 1.0, 1.0, 0.50))
 		draw_arc(knob_pos, k, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, 0.95), 2.5)
-	# --- انطلاق (sprint) button - the ONLY button, PES Dash position ---
+	# --- انطلاق (sprint/Dash) button - PES Dash position ---
 	var sp_center: Vector2 = _sprint_rect.get_center()
 	var sp_r: float = SPRINT_RADIUS * _ui
 	var sp_scale: float = 0.90 if _sprint_pressed else 1.0
@@ -154,16 +176,31 @@ func _draw() -> void:
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
-	# v60 SHOOT button - PES Mobile pattern: circle ABOVE the sprint button!
-	var sh_center: Vector2 = Vector2(size.x - 190.0, size.y - 190.0)
-	var sh_r: float = 62.0 * _ui
-	_shoot_rect = Rect2(sh_center - Vector2(sh_r, sh_r), Vector2(sh_r, sh_r) * 2.0)
-	var sh_scale: float = 0.90 if _shoot_pressed else 1.0
-	draw_circle(sh_center, sh_r * sh_scale, Color(0.16, 0.18, 0.22, 0.88))
-	draw_arc(sh_center, sh_r * sh_scale, 0.0, TAU, 56, Color(1.0, 0.85, 0.3, 0.95), 3.0)
-	draw_string(font, sh_center + Vector2(-sh_r, 10.0), "تسديد",
-			HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
-			Color(1.0, 0.95, 0.8, 1.0))
+	# PES Mobile Shoot: reference artwork, upper-right above Dash.
+	var sh_scale: float = 0.94 if _shoot_pressed else 1.0
+	var sh_r: float = _shoot_radius * sh_scale
+	if _tex_shoot != null:
+		draw_texture_rect(_tex_shoot,
+				Rect2(_shoot_center - Vector2(sh_r, sh_r),
+						Vector2(sh_r, sh_r) * 2.0),
+				false, Color(1.0, 1.0, 1.0, 0.98))
+	else:
+		draw_circle(_shoot_center, sh_r, Color(0.20, 0.38, 0.20, 0.92))
+		draw_arc(_shoot_center, sh_r, 0.0, TAU, 64,
+				Color(0.65, 0.85, 0.55, 0.95), 3.0)
+		draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "Shoot",
+				HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
+				Color(1.0, 1.0, 1.0, 1.0))
+	if _shoot_pressed:
+		var gauge_color := Color(1.0, 0.85, 0.25, 1.0).lerp(
+				Color(1.0, 0.25, 0.12, 1.0), _shoot_power)
+		draw_arc(_shoot_center, _shoot_radius + 9.0, -PI * 0.5,
+				-PI * 0.5 + TAU * _shoot_power, 64, gauge_color, 5.0, true)
+		draw_string(font,
+				_shoot_center + Vector2(-_shoot_radius, -_shoot_radius - 12.0),
+				"%d%%" % int(round(_shoot_power * 100.0)),
+				HORIZONTAL_ALIGNMENT_CENTER, _shoot_radius * 2.0,
+				int(18.0 * _ui), gauge_color)
 
 	# v55 "EYES": snapshot button (top-right) - ONE TAP = screenshot + report!
 	var snap_center: Vector2 = Vector2(size.x - 78.0, 78.0)
@@ -179,15 +216,30 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.5, 1.0, 0.6, 0.98))
 
 
+func _finish_shoot() -> void:
+	if not _shoot_pressed:
+		return
+	var power := maxf(_shoot_power, MIN_SHOT_POWER)
+	_shoot_pressed = false
+	_shoot_id = -1
+	_shoot_power = 0.0
+	var pl: Node = get_tree().get_first_node_in_group("player")
+	if pl != null and pl.has_method("release_shot"):
+		pl.call("release_shot", power)
+	queue_redraw()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# v60: SHOOT button = REALISTIC SHOT toward the goal!
-			if _shoot_rect.has_point(event.position):
+			# Hold Shoot to charge; release in _finish_shoot() to kick.
+			if _shoot_rect.has_point(event.position) and _shoot_id == -1:
+				_shoot_id = event.index
 				_shoot_pressed = true
+				_shoot_power = 0.0
 				var pl_sh: Node = get_tree().get_first_node_in_group("player")
-				if pl_sh != null and pl_sh.has_method("shoot"):
-					pl_sh.call("shoot")
+				if pl_sh != null and pl_sh.has_method("begin_shot"):
+					pl_sh.call("begin_shot")
 				queue_redraw()
 			# v55: SHOT button (top-right) = screenshot + full state report!
 			var snap_c: Vector2 = Vector2(size.x - 78.0, 78.0)
@@ -204,15 +256,14 @@ func _input(event: InputEvent) -> void:
 				if _joy_id == -1:
 					_joy_id = event.index
 					_update_joy(event.position)
-			else:
-				# RIGHT half: drag = CAMERA/screen rotation ONLY
-				# (the player does NOT move - it is a look pad).
+			elif _shoot_id != event.index:
+				# RIGHT half: drag = CAMERA/screen rotation ONLY.
+				# A Shoot finger must never also rotate the camera.
 				if _swipe_id == -1:
 					_swipe_id = event.index
 		else:
-			if _shoot_pressed:
-				_shoot_pressed = false
-				queue_redraw()
+			if event.index == _shoot_id:
+				_finish_shoot()
 			if event.index == _sprint_id:
 				_sprint_id = -1
 				_sprint_pressed = false

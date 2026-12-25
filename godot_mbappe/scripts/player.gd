@@ -14,8 +14,12 @@ var _anim: AnimationPlayer = null
 var _model_pivot: Node3D = null
 var _input_vec: Vector2 = Vector2.ZERO
 var _sprint_held: bool = false
-var _shoot_cooldown: float = 0.0  # v60: ball flies free after a shot
-var _shot_index: int = 0  # v60: cycle real PES shot animations
+var _shoot_cooldown: float = 0.0
+var _shoot_charging: bool = false
+var _shot_charge: float = 0.0
+var _shot_active: bool = false
+var _shot_timer: float = 0.0
+var _shot_clip_name: String = ""
 var _anim_state: String = ""
 var _last_step: int = -1  # v48: foot-synced dribble step tracking
 var _kick_count: int = 0  # v49: MCP-screen diagnostics
@@ -107,7 +111,7 @@ func _physics_process(delta: float) -> void:
 		_model_pivot.rotation.y = lerp_angle(_model_pivot.rotation.y, target_yaw, weight)
 
 	_dribble_ball(delta)
-	_update_animation()
+	_update_animation(delta)
 
 
 func _process(_delta: float) -> void:
@@ -119,62 +123,166 @@ func _process(_delta: float) -> void:
 		(blob as Node3D).global_position = Vector3(it.origin.x, 0.035, it.origin.z)
 
 
-func shoot() -> void:
-	# v60 REALISTIC SHOOTING (user: "نضيف يسدد بواقعيه"):
-	# PES shot animation + real ball strike toward the ACTUAL GOAL (X=+-52.5)!
-	if _shoot_cooldown > 0.0:
-		return  # one shot at a time
+func begin_shot() -> void:
+	if _shoot_cooldown > 0.0 or _shot_active:
+		return
+	_shoot_charging = true
+	_shot_charge = 0.0
+	_anim_state = "CHARGING"
+	if _anim != null:
+		var windup := _find_shot_clip("Shot_Place")
+		if windup != "":
+			var clip := _anim.get_animation(windup)
+			clip.loop_mode = Animation.LOOP_NONE
+			_anim.play(windup, 0.08)
+			_anim.speed_scale = 0.55
+
+
+func set_shot_power(power: float) -> void:
+	_shot_charge = clampf(power, 0.0, 1.0)
+
+
+func release_shot(power: float = 0.65) -> void:
+	if not _shoot_charging:
+		return
+	_shoot_charging = false
+	shoot(power)
+
+
+func cancel_shot() -> void:
+	_shoot_charging = false
+	_shot_charge = 0.0
+	if not _shot_active:
+		_anim_state = ""
+
+
+func shoot(power: float = 0.65) -> void:
+	# Power is 0..1; a short tap still produces a useful controlled shot.
+	_shoot_charging = false
+	if _shoot_cooldown > 0.0 or _shot_active:
+		_anim_state = ""
+		return
 	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
 	if ball == null:
+		_anim_state = ""
 		return
 	var b: RigidBody3D = ball
 	var to_ball: Vector3 = b.global_position - global_position
 	to_ball.y = 0.0
 	if to_ball.length() > 1.6:
-		return  # no ball at feet - nothing to shoot
+		_anim_state = ""
+		return
 
-	# --- 1. REAL PES SHOT ANIMATION (cycle: power / place / low / curve) ---
-	var shots: Array[String] = ["Shot_Power", "Shot_Place", "Shot_Low", "Shot_Curve_In"]
-	var shot_clip: String = shots[_shot_index % shots.size()]
-	_shot_index += 1
-	if _anim != null and _anim.has_animation(shot_clip):
-		_anim.play(shot_clip, 0.1)
-		# one-shot clip: freeze on last frame (the follow-through pose!)
-
-	# --- 2. AIM AT THE REAL GOAL (goals live at X = +-52.5!) ---
-	var fwd_x: float = velocity.x
-	var face_x: float = fwd_x
-	if _model_pivot != null:
-		face_x = _model_pivot.global_transform.basis.z.x
-	var goal_x: float = 52.5 if face_x >= 0.0 else -52.5
-	var goal_center: Vector3 = Vector3(goal_x, 1.1, 0.0)  # goal mouth center!
-
-	# --- 3. REAL BALL STRIKE (v46 approved physics takes over!) ---
-	var aim: Vector3 = (goal_center - b.global_position).normalized()
-	aim.y = clampf(aim.y, -0.05, 0.16)  # realistic trajectory: low-to-mid!
+	var p := clampf(power, 0.12, 1.0)
+	_shot_charge = p
+	var aim_dir := _get_shot_aim_direction()
+	var goal_side := _get_goal_side(aim_dir)
+	var goal_x := 52.5 * goal_side
+	# Left/right joystick moves the target across the goal mouth; up/down
+	# changes trajectory. With no stick input the shot stays central.
+	var target_z := 0.0
+	var target_y := 1.1
+	if _input_vec.length() > 0.08:
+		# Joystick X chooses left/right placement relative to the goal;
+		# joystick Y chooses low/mid/high trajectory. No input = center.
+		target_z = clampf(_input_vec.x * 3.2 * goal_side, -3.2, 3.2)
+		target_y = clampf(1.1 - _input_vec.y * 0.85, 0.35, 1.85)
+	var target := Vector3(goal_x, target_y, target_z)
+	var aim := (target - b.global_position).normalized()
+	aim.y = clampf(aim.y + lerpf(0.03, 0.14, p), -0.05, 0.28)
 	aim = aim.normalized()
-	# shot power by type (realistic m/s strike power!)
-	var shot_speed: float = 19.0  # strong realistic strike
-	if shot_clip == "Shot_Low":
-		shot_speed = 17.0
-	elif shot_clip == "Shot_Curve_In":
-		shot_speed = 18.0
-	aim.y += 0.10  # natural lift so it flies, not rolls flat
+	var shot_speed := lerpf(11.0, 22.0, p)
+	var shot_clip := _choose_shot_clip(p)
+	_shot_clip_name = shot_clip
+	_shot_active = true
+	_shot_timer = 0.45
+	_anim_state = "SHOT"
+	if _anim != null and shot_clip != "":
+		var clip := _anim.get_animation(shot_clip)
+		clip.loop_mode = Animation.LOOP_NONE
+		_anim.play(shot_clip, 0.08)
+		_anim.speed_scale = 1.0
+		_shot_timer = maxf(0.45, _anim.current_animation_length)
+
+	# Real ball flight takes over; the dribble controller stays out of the way.
 	b.freeze = false
 	b.sleeping = false
 	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
 	b.apply_central_impulse(aim * shot_speed * b.mass)
-	# backspin = the rising-strike curve (realistic flight!)
-	var spin_axis: Vector3 = Vector3(-aim.z, 0.0, aim.x).normalized()
-	b.apply_torque(spin_axis * 2.2)
-	_shoot_cooldown = 0.45  # ball flies FREE - dribble lets go!
-	print("[SHOOT] ", shot_clip, " -> goal at X=", goal_x)
+	var spin_axis := Vector3(-aim.z, 0.0, aim.x).normalized()
+	b.apply_torque(spin_axis * lerpf(1.2, 3.0, p))
+	if absf(_input_vec.x) > 0.25:
+		b.apply_torque(Vector3.UP * (-_input_vec.x * 1.4))
+	_shoot_cooldown = 0.80
+	print("[SHOOT] ", shot_clip, " power=", p, " goal_x=", goal_x,
+			" joystick=", _input_vec)
+
+
+func _get_shot_aim_direction() -> Vector3:
+	var direction := Vector3.ZERO
+	if _input_vec.length() > 0.08:
+		var cam := get_tree().get_first_node_in_group("game_camera")
+		var basis := Basis.IDENTITY
+		if cam is Node3D:
+			basis = cam.global_transform.basis
+		var forward := -basis.z
+		forward.y = 0.0
+		forward = forward.normalized()
+		var right := basis.x
+		right.y = 0.0
+		right = right.normalized()
+		direction = (forward * (-_input_vec.y) +
+				right * _input_vec.x).normalized()
+	if direction.length() < 0.01 and _model_pivot != null:
+		direction = _model_pivot.global_transform.basis.z
+		direction.y = 0.0
+		if direction.length() > 0.01:
+			direction = direction.normalized()
+	return direction
+
+
+func _get_goal_side(aim_dir: Vector3) -> float:
+	if _model_pivot != null:
+		var face_x := _model_pivot.global_transform.basis.z.x
+		if absf(face_x) > 0.20:
+			return 1.0 if face_x >= 0.0 else -1.0
+	if absf(aim_dir.x) > 0.20:
+		return 1.0 if aim_dir.x >= 0.0 else -1.0
+	if absf(velocity.x) > 0.20:
+		return 1.0 if velocity.x >= 0.0 else -1.0
+	return 1.0
+
+
+func _choose_shot_clip(power: float) -> String:
+	var preferred := "Shot_Place"
+	if _input_vec.y > 0.30:
+		preferred = "Shot_Low"
+	elif absf(_input_vec.x) > 0.30:
+		preferred = "Shot_Curve_In" if _input_vec.x > 0.0 else "Shot_Curve_Out"
+	elif power >= 0.80:
+		preferred = "Shot_LongRange"
+	elif power >= 0.55:
+		preferred = "Shot_Power"
+	return _find_shot_clip(preferred)
+
+
+func _find_shot_clip(preferred: String) -> String:
+	if _anim == null:
+		return ""
+	if _anim.has_animation(preferred):
+		return preferred
+	for clip_name: String in _anim.get_animation_list():
+		if clip_name.to_lower().contains("shot"):
+			return clip_name
+	return ""
 
 
 func _dribble_ball(delta: float) -> void:
-	# v60 FIX: right after a SHOT the ball flies FREE (physics!) - no glue!
+	# A shot stays in real physics until its animation/cooldown is complete.
 	if _shoot_cooldown > 0.0:
 		_shoot_cooldown -= delta
+	if _shot_active or _shoot_charging or _shoot_cooldown > 0.0:
 		return
 	# v54 "PES REAL SYSTEM" (how Konami/eFootball actually do it):
 	# WHILE DRIBBLING the ball is KINEMATIC - its position is COMPUTED every
@@ -295,6 +403,7 @@ func write_diag_report() -> void:
 		"ideal ball target: (%.2f, %.2f, %.2f)" % [_debug_target.x, _debug_target.y, _debug_target.z],
 		"foot kicks total: (v54 kinematic)",
 		"anim state: %s | clip: %s | pos: %.2f/%.2f" % [_anim_state, anim_name, anim_pos, anim_len],
+		"shot charge: %.2f | active: %s" % [_shot_charge, str(_shot_active)],
 		"anim clips: %s" % (str(_anim.get_animation_list()) if _anim != null else "none"),
 	]
 	var f := FileAccess.open(ProjectSettings.globalize_path("res://diag.txt"), FileAccess.WRITE)
@@ -309,7 +418,17 @@ func _set_loop(clip_name: String) -> void:
 		clip.loop_mode = Animation.LOOP_LINEAR
 
 
-func _update_animation() -> void:
+func _update_animation(delta: float) -> void:
+	# Never let the run state machine overwrite a shot or its wind-up.
+	if _shot_active:
+		_shot_timer -= delta
+		if _shot_timer > 0.0:
+			return
+		_shot_active = false
+		_shot_clip_name = ""
+		_anim_state = ""
+	if _shoot_charging:
+		return
 	# Pro animation state machine (researched: playableworkshop.com /
 	# mocaponline.com): idle when stationary, slow run on the stick, FAST
 	# run while the انطلاق button is held - all transitions blended 0.25s.

@@ -7,6 +7,7 @@
 #include <dlfcn.h>
 #include <thread>
 #include <chrono>
+#include <atomic>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -185,8 +186,20 @@ Java_ModMenu_touch(JNIEnv* /*env*/, jclass /*clazz*/, jfloat x, jfloat y, jint a
     else if (action == 1) io.AddMouseButtonEvent(0, false);
 }
 
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
+// DT_NEEDED لا يستدعي JNI_OnLoad بالضرورة، لذلك نبدأ من constructor
+// أيضاً. الـ atomic يمنع تشغيل خيطين إذا اللعبة حمّلت المكتبة مرتين.
+static std::atomic<bool> g_workerStarted{false};
+static void StartWorker() {
+    if (g_workerStarted.exchange(true)) return;
     LOGI("ModMenu تحمّل — بدء خيط العمل");
     std::thread(WorkerThread).detach();
+}
+
+__attribute__((constructor)) static void ModMenuConstructor() {
+    StartWorker();
+}
+
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* /*vm*/, void* /*reserved*/) {
+    StartWorker();
     return JNI_VERSION_1_6;
 }

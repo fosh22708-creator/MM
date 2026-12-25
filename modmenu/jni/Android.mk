@@ -15,7 +15,7 @@ LOCAL_SRC_FILES := \
 
 LOCAL_C_INCLUDES := $(LOCAL_PATH) $(LOCAL_PATH)/imgui
 
-LOCAL_CPPFLAGS := -std=c++17 -O2 -fPIC
+LOCAL_CPPFLAGS := -std=c++17 -O2 -fPIC -DIMGUI_IMPL_OPENGL_ES3
 LOCAL_LDLIBS   := -llog -ldl -lEGL -lGLESv3
 # محاذاة صفحات 16KB (مطلوبة بأندرويد 15+)
 LOCAL_LDFLAGS  := -Wl,-z,max-page-size=16384

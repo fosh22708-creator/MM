@@ -1,21 +1,12 @@
 #include "Menu.h"
+#include "ESP.h"
 #include "imgui.h"
 
 namespace ModMenu {
 
 void DrawESP() {
-    if (!g_cfg.espEnabled) return;
-    // TODO (من الـ SDK): اجلب قائمة الـ Actors من GWorld، حوّل مواقعهم
-    // لشاشة (WorldToScreen)، وارسم صندوق حول كل واحد، مثال:
-    //   ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    //   dl->AddRect(ImVec2(x1, y1), ImVec2(x2, y2), IM_COL32(255, 0, 0, 255));
-    //   dl->AddText(ImVec2(x1, y1 - 14), IM_COL32(255, 255, 255, 255), name);
-    // لحد ما تضبط الأوفسيتات نعرض تنبيه حتى تعرف أن الميزة مفعّلة:
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    ImVec2 sz = ImGui::GetIO().DisplaySize;
-    dl->AddText(ImVec2(sz.x * 0.5f - 150.0f, sz.y * 0.5f),
-                IM_COL32(255, 255, 0, 255),
-                "ESP مفعّل — اضبط GWorld من الـ SDK حتى يرسم اللاعبين");
+    // الدالة الحقيقية موجودة في ESP.cpp (صناديق + أسماء + مسافة).
+    ESP::Draw();
 }
 
 void DrawMenu() {

@@ -13,7 +13,9 @@ extends CharacterBody3D
 var _anim: AnimationPlayer = null
 var _model_pivot: Node3D = null
 var _input_vec: Vector2 = Vector2.ZERO
-var _sprint_held: bool = false  # hold the انطلاق button = maximum speed
+var _sprint_held: bool = false
+var _shoot_cooldown: float = 0.0  # v60: ball flies free after a shot
+var _shot_index: int = 0  # v60: cycle real PES shot animations  # hold the انطلاق button = maximum speed
 var _anim_state: String = ""
 var _last_step: int = -1  # v48: foot-synced dribble step tracking
 var _kick_count: int = 0  # v49: MCP-screen diagnostics
@@ -117,12 +119,72 @@ func _process(_delta: float) -> void:
 		(blob as Node3D).global_position = Vector3(it.origin.x, 0.035, it.origin.z)
 
 
+func shoot() -> void:
+	# v60 REALISTIC SHOOTING (user: "نضيف يسدد بواقعيه"):
+	# PES shot animation + real ball strike toward the ACTUAL GOAL (X=+-52.5)!
+	if _shoot_cooldown > 0.0:
+		return  # one shot at a time
+	# v60: right after a SHOT the ball flies FREE (physics!) - no glue!
+	if _shoot_cooldown > 0.0:
+		_shoot_cooldown -= delta
+		return
+	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
+	if ball == null:
+		return
+	var b: RigidBody3D = ball
+	var to_ball: Vector3 = b.global_position - global_position
+	to_ball.y = 0.0
+	if to_ball.length() > 1.6:
+		return  # no ball at feet - nothing to shoot
+
+	# --- 1. REAL PES SHOT ANIMATION (cycle: power / place / low / curve) ---
+	var shots: Array[String] = ["Shot_Power", "Shot_Place", "Shot_Low", "Shot_Curve_In"]
+	var shot_clip: String = shots[_shot_index % shots.size()]
+	_shot_index += 1
+	if _anim != null and _anim.has_animation(shot_clip):
+		_anim.play(shot_clip, 0.1)
+		# one-shot clip: freeze on last frame (the follow-through pose!)
+
+	# --- 2. AIM AT THE REAL GOAL (goals live at X = +-52.5!) ---
+	var fwd_x: float = velocity.x
+	var face_x: float = fwd_x
+	if _model_pivot != null:
+		face_x = _model_pivot.global_transform.basis.z.x
+	var goal_x: float = 52.5 if face_x >= 0.0 else -52.5
+	var goal_center: Vector3 = Vector3(goal_x, 1.1, 0.0)  # goal mouth center!
+
+	# --- 3. REAL BALL STRIKE (v46 approved physics takes over!) ---
+	var aim: Vector3 = (goal_center - b.global_position).normalized()
+	aim.y = clampf(aim.y, -0.05, 0.16)  # realistic trajectory: low-to-mid!
+	aim = aim.normalized()
+	# shot power by type (realistic m/s strike power!)
+	var shot_speed: float = 19.0  # strong realistic strike
+	if shot_clip == "Shot_Low":
+		shot_speed = 17.0
+	elif shot_clip == "Shot_Curve_In":
+		shot_speed = 18.0
+	aim.y += 0.10  # natural lift so it flies, not rolls flat
+	b.freeze = false
+	b.sleeping = false
+	b.linear_velocity = Vector3.ZERO
+	b.apply_central_impulse(aim * shot_speed * b.mass)
+	# backspin = the rising-strike curve (realistic flight!)
+	var spin_axis: Vector3 = Vector3(-aim.z, 0.0, aim.x).normalized()
+	b.apply_torque(spin_axis * 2.2)
+	_shoot_cooldown = 0.45  # ball flies FREE - dribble lets go!
+	print("[SHOOT] ", shot_clip, " -> goal at X=", goal_x)
+
+
 func _dribble_ball(delta: float) -> void:
 	# v54 "PES REAL SYSTEM" (how Konami/eFootball actually do it):
 	# WHILE DRIBBLING the ball is KINEMATIC - its position is COMPUTED every
 	# frame right at the dribbling foot, moving WITH the run cycle. NO spring
 	# forces, NO kick impulses, NO oscillation - the ball GLUES under the feet.
 	# Physics (the approved v46 feel) takes over ONLY when the ball is lost.
+	# v60: right after a SHOT the ball flies FREE (physics!) - no glue!
+	if _shoot_cooldown > 0.0:
+		_shoot_cooldown -= delta
+		return
 	var ball := get_tree().get_first_node_in_group("ball") as RigidBody3D
 	if ball == null:
 		return

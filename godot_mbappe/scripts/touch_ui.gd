@@ -6,7 +6,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v62 - Shoot Control"
+const VERSION_BADGE := "PES v63 - Button Fix"
 const SPRINT_RADIUS: float = 92.0
 const SHOT_CHARGE_SEC: float = 1.15
 const SHOOT_RADIUS: float = 76.0
@@ -28,9 +28,11 @@ var _shoot_power: float = 0.0
 var _shoot_center: Vector2 = Vector2.ZERO
 var _shoot_radius: float = SHOOT_RADIUS
 var _tex_shoot: Texture2D
+var _tex_shoot_label: Texture2D
 var _snap_timer: float = 0.0  # v55: message timer
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
+var _tex_sprint_label: Texture2D
 
 var _ui: float = 1.0
 var _tex_base: Texture2D
@@ -42,6 +44,8 @@ func _ready() -> void:
 	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
 	_tex_shoot = _load_png("res://ui/shoot_button.png")
+	_tex_shoot_label = _load_png("res://ui/shoot_label.png")
+	_tex_sprint_label = _load_png("res://ui/sprint_label.png")
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
 
@@ -61,6 +65,8 @@ func _load_sprint_tex() -> void:
 	# Reload both button textures live (AI Link payloads use this).
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
 	_tex_shoot = _load_png("res://ui/shoot_button.png")
+	_tex_shoot_label = _load_png("res://ui/shoot_label.png")
+	_tex_sprint_label = _load_png("res://ui/sprint_label.png")
 	queue_redraw()
 
 
@@ -71,10 +77,27 @@ func set_textures(base: Texture2D, knob: Texture2D) -> void:
 
 
 func _load_png(path: String) -> Texture2D:
+	# Read the current PNG first so a live update cannot reuse a stale import.
 	var img := Image.new()
-	if img.load(ProjectSettings.globalize_path(path)) != OK:
-		return null
-	return ImageTexture.create_from_image(img)
+	if img.load(ProjectSettings.globalize_path(path)) == OK:
+		return ImageTexture.create_from_image(img)
+	# Exported projects can use the imported resource instead of a loose file.
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if loaded is Texture2D:
+		return loaded
+	return null
+
+
+func _draw_centered_label(tex: Texture2D, center: Vector2, width: float) -> void:
+	if tex == null:
+		return
+	var tex_size := tex.get_size()
+	if tex_size.x <= 0.0:
+		return
+	var scale := width / tex_size.x
+	var draw_size := tex_size * scale
+	draw_texture_rect(tex, Rect2(center - draw_size * 0.5, draw_size), false,
+			Color(1.0, 1.0, 1.0, 0.98))
 
 
 func _take_snapshot() -> void:
@@ -116,7 +139,7 @@ func _update_layout() -> void:
 	_joy_center = Vector2(175.0 * _ui, size.y - 175.0 * _ui)
 	# Dash stays bottom-right, matching the reference layout.
 	var sr: float = SPRINT_RADIUS * _ui
-	var dash_center := Vector2(size.x * 0.878, size.y * 0.806)
+	var dash_center := Vector2(size.x * SHOOT_X_RATIO, size.y * 0.806)
 	_sprint_rect = Rect2(dash_center - Vector2(sr, sr), Vector2(sr, sr) * 2.0)
 	# Shoot is the upper-right PES button, above Dash and clear of it.
 	_shoot_radius = SHOOT_RADIUS * _ui
@@ -168,15 +191,19 @@ func _draw() -> void:
 				false, Color(1.0, 1.0, 1.0, 0.97 if _sprint_pressed else 0.90))
 	else:
 		draw_circle(sp_center, sp_r * sp_scale, Color(0.22, 0.24, 0.27, 0.85))
-		draw_arc(sp_center, sp_r * sp_scale, 0.0, TAU, 64, Color(0.85, 0.87, 0.9, 0.9), 3.0)
-	# The word انطلاق is ALWAYS drawn (even if the image is missing).
-	draw_string(font, sp_center + Vector2(-sp_r, 8.0), "انطلاق",
-			HORIZONTAL_ALIGNMENT_CENTER, sp_r * 2.0, int(30.0 * _ui),
-			Color(1.0, 1.0, 1.0, 0.98))
+		draw_arc(sp_center, sp_r * sp_scale, 0.0, TAU, 64,
+				Color(0.85, 0.87, 0.9, 0.9), 3.0)
+		# Pre-rendered Arabic avoids Android font shaping/overlap problems.
+		if _tex_sprint_label != null:
+			_draw_centered_label(_tex_sprint_label, sp_center, sp_r * 1.35)
+		else:
+			draw_string(font, sp_center + Vector2(-sp_r, 8.0), "انطلاق",
+					HORIZONTAL_ALIGNMENT_CENTER, sp_r * 2.0, int(30.0 * _ui),
+					Color(1.0, 1.0, 1.0, 0.98))
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
-	# PES Mobile Shoot: reference artwork, upper-right above Dash.
+	# Gray Shoot button with baked Arabic text, upper-right above Dash.
 	var sh_scale: float = 0.94 if _shoot_pressed else 1.0
 	var sh_r: float = _shoot_radius * sh_scale
 	if _tex_shoot != null:
@@ -185,12 +212,15 @@ func _draw() -> void:
 						Vector2(sh_r, sh_r) * 2.0),
 				false, Color(1.0, 1.0, 1.0, 0.98))
 	else:
-		draw_circle(_shoot_center, sh_r, Color(0.20, 0.38, 0.20, 0.92))
+		draw_circle(_shoot_center, sh_r, Color(0.42, 0.44, 0.47, 0.96))
 		draw_arc(_shoot_center, sh_r, 0.0, TAU, 64,
-				Color(0.65, 0.85, 0.55, 0.95), 3.0)
-		draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "Shoot",
-				HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
-				Color(1.0, 1.0, 1.0, 1.0))
+				Color(0.75, 0.77, 0.80, 0.95), 3.0)
+		if _tex_shoot_label != null:
+			_draw_centered_label(_tex_shoot_label, _shoot_center, sh_r * 1.45)
+		else:
+			draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "التسديد",
+					HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
+					Color(1.0, 1.0, 1.0, 1.0))
 	if _shoot_pressed:
 		var gauge_color := Color(1.0, 0.85, 0.25, 1.0).lerp(
 				Color(1.0, 0.25, 0.12, 1.0), _shoot_power)

@@ -6,7 +6,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v63 - Button Fix"
+const VERSION_BADGE := "PES v64 - Matching Buttons"
 const SPRINT_RADIUS: float = 92.0
 const SHOT_CHARGE_SEC: float = 1.15
 const SHOOT_RADIUS: float = 76.0
@@ -188,39 +188,41 @@ func _draw() -> void:
 		var sr2: float = sp_r * sp_scale
 		draw_texture_rect(_tex_sprint,
 				Rect2(sp_center - Vector2(sr2, sr2), Vector2(sr2, sr2) * 2.0),
-				false, Color(1.0, 1.0, 1.0, 0.97 if _sprint_pressed else 0.90))
+				false, Color(1.0, 1.0, 1.0, 0.90 if _sprint_pressed else 0.98))
 	else:
-		draw_circle(sp_center, sp_r * sp_scale, Color(0.22, 0.24, 0.27, 0.85))
+		draw_circle(sp_center, sp_r * sp_scale, Color(0.35, 0.35, 0.35, 0.96))
 		draw_arc(sp_center, sp_r * sp_scale, 0.0, TAU, 64,
-				Color(0.85, 0.87, 0.9, 0.9), 3.0)
-		# Pre-rendered Arabic avoids Android font shaping/overlap problems.
-		if _tex_sprint_label != null:
-			_draw_centered_label(_tex_sprint_label, sp_center, sp_r * 1.35)
-		else:
-			draw_string(font, sp_center + Vector2(-sp_r, 8.0), "انطلاق",
-					HORIZONTAL_ALIGNMENT_CENTER, sp_r * 2.0, int(30.0 * _ui),
-					Color(1.0, 1.0, 1.0, 0.98))
+				Color(0.49, 0.49, 0.49, 0.95), 3.0)
+	# Draw the Arabic label exactly once, even when the button texture exists.
+	if _tex_sprint_label != null:
+		_draw_centered_label(_tex_sprint_label, sp_center,
+				minf(128.0 * _ui * sp_scale, sp_r * sp_scale * 1.65))
+	else:
+		draw_string(font, sp_center + Vector2(-sp_r, 8.0), "انطلاق",
+				HORIZONTAL_ALIGNMENT_CENTER, sp_r * 2.0, int(30.0 * _ui),
+				Color(1.0, 1.0, 1.0, 0.98))
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
-	# Gray Shoot button with baked Arabic text, upper-right above Dash.
+	# Matching gray Shoot button; its Arabic label is drawn once on top.
 	var sh_scale: float = 0.94 if _shoot_pressed else 1.0
 	var sh_r: float = _shoot_radius * sh_scale
 	if _tex_shoot != null:
 		draw_texture_rect(_tex_shoot,
 				Rect2(_shoot_center - Vector2(sh_r, sh_r),
 						Vector2(sh_r, sh_r) * 2.0),
-				false, Color(1.0, 1.0, 1.0, 0.98))
+				false, Color(1.0, 1.0, 1.0, 0.90 if _shoot_pressed else 0.98))
 	else:
-		draw_circle(_shoot_center, sh_r, Color(0.42, 0.44, 0.47, 0.96))
+		draw_circle(_shoot_center, sh_r, Color(0.35, 0.35, 0.35, 0.96))
 		draw_arc(_shoot_center, sh_r, 0.0, TAU, 64,
-				Color(0.75, 0.77, 0.80, 0.95), 3.0)
-		if _tex_shoot_label != null:
-			_draw_centered_label(_tex_shoot_label, _shoot_center, sh_r * 1.45)
-		else:
-			draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "التسديد",
-					HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
-					Color(1.0, 1.0, 1.0, 1.0))
+				Color(0.49, 0.49, 0.49, 0.95), 3.0)
+	if _tex_shoot_label != null:
+		_draw_centered_label(_tex_shoot_label, _shoot_center,
+				minf(128.0 * _ui * sh_scale, sh_r * 1.65))
+	else:
+		draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "التسديد",
+				HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
+				Color(1.0, 1.0, 1.0, 1.0))
 	if _shoot_pressed:
 		var gauge_color := Color(1.0, 0.85, 0.25, 1.0).lerp(
 				Color(1.0, 0.25, 0.12, 1.0), _shoot_power)

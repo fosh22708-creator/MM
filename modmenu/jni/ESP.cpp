@@ -355,7 +355,10 @@ void Draw() {
     TArrayHdr players{};
     if (!ReadArray(gs + Offsets::GS_PlayerArray, players)) return;
 
-    const ImU32 boxCol = IM_COL32(255, 60, 60, 255); // أحمر للأعداء
+    // لون الصناديق من إعدادات القائمة (افتراضي أحمر)
+    const ImU32 boxCol = IM_COL32(
+        (int)(cfg.espColor[0] * 255.f), (int)(cfg.espColor[1] * 255.f),
+        (int)(cfg.espColor[2] * 255.f), (int)(cfg.espColor[3] * 255.f));
     int drawn = 0;
 
     for (int32_t i = 0; i < players.num; ++i) {

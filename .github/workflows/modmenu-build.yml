@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
   build:
@@ -53,6 +52,9 @@ jobs:
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
 
+      # Actions log/artifact downloads redirect to hosts that are not
+      # reachable from the local sandbox. Publish the bytes as an
+      # unreferenced Git blob and expose its SHA as a job warning.
       - name: Publish build result through GitHub API
         if: always()
         env:
@@ -102,14 +104,6 @@ jobs:
             echo "::error::blob API: $sha"
             exit "$rc"
           fi
-          echo "::warning::modmenu-result-blob=$sha"
           label=$(cat /tmp/modmenu-result-label)
-          body="modmenu-arm64-$label-blob: $sha"$'\n'"run: $GITHUB_RUN_ID"
-          comment=$(gh api "repos/$GITHUB_REPOSITORY/issues/5/comments" -X POST \
-            -f body="$body" --jq .id 2>&1)
-          rc=$?
-          if [ "$rc" -ne 0 ]; then
-            echo "::error::comment API: $comment"
-            exit "$rc"
-          fi
+          echo "::warning::modmenu-result-$label-blob=$sha"
           exit 0

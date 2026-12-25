@@ -22,10 +22,19 @@ if [ -z "$NDKBUILD" ]; then
 fi
 
 echo "Using ndk-build: $NDKBUILD"
-"$NDKBUILD" -C jni -j"$(nproc 2>/dev/null || echo 4)"
+JOBS="${JOBS:-4}"
+"$NDKBUILD" -C jni -j"$JOBS"
 
+# ndk-build قد يضع libs تحت jni/ أو جذر المشروع حسب إصدار NDK
+# وطريقة Invocation، لذلك ندوّر على الناتج بدل افتراض مسار واحد.
+SO=$(find . -type f -path '*/libs/arm64-v8a/libmodmenu.so' -print -quit)
+if [ -z "$SO" ]; then
+  echo "البناء كمّل لكن libmodmenu.so ما انوجد تحت libs/arm64-v8a" >&2
+  find . -type f -name 'libmodmenu.so' -print >&2
+  exit 1
+fi
 mkdir -p out
-cp -f jni/libs/arm64-v8a/libmodmenu.so out/
+cp -f "$SO" out/libmodmenu.so
 echo ""
 echo "✔ انبنى بنجاح: modmenu/out/libmodmenu.so"
 echo "التالي: python3 inject.py --decoded <مجلد apktool> --so out/libmodmenu.so"

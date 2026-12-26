@@ -1,0 +1,277 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="22957" android:versionName="1.5.1" android:installLocation="2" android:compileSdkVersion="36" android:compileSdkVersionCodename="16" package="com.Chillgaming.oneState" platformBuildVersionCode="36" platformBuildVersionName="16">
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
+  <supports-screens android:anyDensity="true" android:smallScreens="true" android:normalScreens="true" android:largeScreens="true" android:xlargeScreens="true"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+  <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-feature android:glEsVersion="0x00030002"/>
+  <uses-feature android:name="android.hardware.vulkan.version" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen.multitouch" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen.multitouch.distinct" android:required="false"/>
+  <queries>
+    <intent>
+      <action android:name="android.support.customtabs.action.CustomTabsService"/>
+    </intent>
+    <intent>
+      <action android:name="com.android.vending.billing.InAppBillingService.BIND"/>
+    </intent>
+    <intent>
+      <action android:name="com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND"/>
+    </intent>
+    <package android:name="com.facebook.katana"/>
+    <intent>
+      <action android:name="com.appsflyer.referrer.INSTALL_PROVIDER"/>
+    </intent>
+    <package android:name="com.instagram.android"/>
+    <package android:name="com.facebook.lite"/>
+    <package android:name="com.samsung.android.mapsagent"/>
+    <intent>
+      <action android:name="android.intent.action.SEND"/>
+      <data android:mimeType="*/*"/>
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.SEND_MULTIPLE"/>
+      <data android:mimeType="*/*"/>
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW"/>
+      <category android:name="android.intent.category.BROWSABLE"/>
+      <data android:scheme="https"/>
+    </intent>
+    <intent>
+      <action android:name="com.vk.silentauth.action.GET_INFO"/>
+    </intent>
+    <package android:name="com.scanteam.qrcodereader"/>
+    <intent>
+      <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService"/>
+    </intent>
+    <package android:name="com.discord"/>
+  </queries>
+  <uses-permission android:name="com.android.vending.BILLING"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE"/>
+  <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"/>
+  <uses-permission android:name="com.samsung.android.mapsagent.permission.READ_APP_INFO"/>
+  <uses-permission android:name="com.huawei.appmarket.service.commondata.permission.GET_COMMON_DATA"/>
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION"/>
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID"/>
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE"/>
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS"/>
+  <permission android:name="com.Chillgaming.oneState.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="0x00000002"/>
+  <uses-permission android:name="com.Chillgaming.oneState.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+  <permission android:name="com.Chillgaming.oneState.permission.C2D_MESSAGE" android:protectionLevel="0x00000002"/>
+  <uses-permission android:name="com.Chillgaming.oneState.permission.C2D_MESSAGE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+  <application android:label="@7F100030" android:icon="@7F0D0000" android:allowBackup="true" android:supportsRtl="true" android:fullBackupContent="@7F130001" android:appCategory="0" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:allowNativeHeapPointerTagging="false" android:dataExtractionRules="@7F130002" android:enableOnBackInvokedCallback="true">
+    <provider android:name="com.facebook.FacebookContentProvider" android:exported="true" android:authorities="com.facebook.app.FacebookContentProvider1407499209700479"/>
+    <provider android:name="com.unity3d.player.VkidInitProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.vkidinit" android:initOrder="100"/>
+    <meta-data android:name="com.facebook.sdk.ApplicationId" android:value="fb1407499209700479"/>
+    <meta-data android:name="com.facebook.sdk.ClientToken" android:value="3fb98af59a7dcd90bb96f1464665646f"/>
+    <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="true"/>
+    <meta-data android:name="com.facebook.sdk.AutoLogProductImprovementEnabled" android:value="false"/>
+    <meta-data android:name="com.facebook.sdk.AutoLogMetaDataEnabled" android:value="false"/>
+    <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="true"/>
+    <meta-data android:name="google_analytics_default_allow_analytics_storage" android:value="true"/>
+    <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="true"/>
+    <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="true"/>
+    <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="true"/>
+    <meta-data android:name="unity.splash-mode" android:value="2"/>
+    <meta-data android:name="unity.splash-enable" android:value="true"/>
+    <meta-data android:name="unity.launch-fullscreen" android:value="true"/>
+    <meta-data android:name="unity.render-outside-safearea" android:value="true"/>
+    <meta-data android:name="notch.config" android:value="portrait|landscape"/>
+    <meta-data android:name="unity.auto-report-fully-drawn" android:value="true"/>
+    <activity android:theme="@7F1102EE" android:name="com.chillbase.games.ChillbaseActivity" android:exported="true" android:launchMode="2" android:screenOrientation="11" android:configChanges="0x40003FFF" android:hardwareAccelerated="true" android:resizeableActivity="false">
+      <intent-filter>
+        <category android:name="android.intent.category.LAUNCHER"/>
+        <action android:name="android.intent.action.MAIN"/>
+      </intent-filter>
+      <intent-filter>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="onestate"/>
+        <action android:name="android.intent.action.VIEW"/>
+      </intent-filter>
+      <intent-filter>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="onestate" android:host="authorization"/>
+        <data android:scheme="onestate" android:host="authorization?token"/>
+        <data android:scheme="onestate" android:host="return"/>
+        <data android:scheme="onestate" android:host="return?user_id"/>
+        <action android:name="android.intent.action.VIEW"/>
+      </intent-filter>
+      <intent-filter android:autoVerify="true">
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="onestate.onelink.me"/>
+        <action android:name="android.intent.action.VIEW"/>
+      </intent-filter>
+      <meta-data android:name="unityplayer.UnityActivity" android:value="true"/>
+      <meta-data android:name="unityplayer.SkipPermissionsDialog" android:value="false"/>
+      <meta-data android:name="notch_support" android:value="true"/>
+    </activity>
+    <activity android:theme="@android:01030011" android:name="com.facebook.unity.FBUnityLoginActivity" android:configChanges="0x40000FFF"/>
+    <activity android:theme="@android:01030011" android:name="com.facebook.unity.FBUnitySSOActivity" android:configChanges="0x40000FFF"/>
+    <activity android:theme="@android:01030011" android:name="com.facebook.unity.FBUnityDialogsActivity" android:configChanges="0x40000FFF"/>
+    <activity android:theme="@android:01030011" android:name="com.facebook.unity.FBUnityGamingServicesFriendFinderActivity" android:configChanges="0x40000FFF"/>
+    <activity android:name="com.facebook.unity.FBUnityAppLinkActivity" android:exported="true"/>
+    <activity android:name="com.facebook.unity.FBUnityDeepLinkingActivity" android:exported="true"/>
+    <activity android:name="com.facebook.unity.FBUnityGameRequestActivity"/>
+    <activity android:theme="@android:01030010" android:name="com.discord.socialsdk.AuthenticationActivity" android:exported="true" android:launchMode="2">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="discord-1554441576929820722"/>
+      </intent-filter>
+    </activity>
+    <meta-data android:name="com.google.android.play.billingclient.version" android:value="8.3.0"/>
+    <activity android:theme="@android:01030010" android:name="com.android.billingclient.api.ProxyBillingActivity" android:exported="false" android:configChanges="0x000005B0"/>
+    <activity android:theme="@android:01030010" android:name="com.android.billingclient.api.ProxyBillingActivityV2" android:exported="false" android:configChanges="0x000005B0"/>
+    <activity android:theme="@7F110450" android:name="com.facebook.FacebookActivity" android:configChanges="0x000005B0"/>
+    <activity android:name="com.facebook.CustomTabMainActivity"/>
+    <activity android:name="com.facebook.CustomTabActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="fbconnect" android:host="cct.com.Chillgaming.oneState"/>
+      </intent-filter>
+    </activity>
+    <receiver android:name="com.google.firebase.iid.FirebaseInstanceIdReceiver" android:permission="com.google.android.c2dm.permission.SEND" android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.c2dm.intent.RECEIVE"/>
+      </intent-filter>
+      <meta-data android:name="com.google.android.gms.cloudmessaging.FINISHED_AFTER_HANDLED" android:value="true"/>
+    </receiver>
+    <service android:name="com.google.firebase.messaging.FirebaseMessagingService" android:exported="false" android:directBootAware="true">
+      <intent-filter android:priority="-500">
+        <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+      </intent-filter>
+    </service>
+    <service android:name="com.google.firebase.components.ComponentDiscoveryService" android:exported="false" android:directBootAware="true">
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.messaging.FirebaseMessagingKtxRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.messaging.FirebaseMessagingRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.iid.Registrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.crashlytics.ndk.CrashlyticsNdkRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.analytics.connector.internal.AnalyticsConnectorRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.crashlytics.FirebaseCrashlyticsKtxRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.crashlytics.CrashlyticsRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.sessions.FirebaseSessionsRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.installations.FirebaseInstallationsKtxRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.installations.FirebaseInstallationsRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.FirebaseCommonKtxRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.datatransport.TransportRegistrar" android:value="com.google.firebase.components.ComponentRegistrar"/>
+    </service>
+    <provider android:name="com.google.android.gms.games.provider.PlayGamesInitProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.playgamesinitprovider" android:initOrder="99"/>
+    <activity android:theme="@7F11023D" android:name="com.google.android.gms.games.internal.v2.resolution.GamesResolutionActivity" android:exported="false"/>
+    <meta-data android:name="com.google.android.gms.games.version" android:value="@7F1000E2"/>
+    <receiver android:name="com.google.android.gms.measurement.AppMeasurementReceiver" android:enabled="true" android:exported="false"/>
+    <service android:name="com.google.android.gms.measurement.AppMeasurementService" android:enabled="true" android:exported="false"/>
+    <service android:name="com.google.android.gms.measurement.AppMeasurementJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:enabled="true" android:exported="false"/>
+    <activity android:theme="@android:01030010" android:name="com.google.android.gms.common.api.GoogleApiActivity" android:exported="false"/>
+    <activity android:theme="@7F110288" android:name="com.google.android.play.agesignals.AgeSharingConsentWrapperActivity" android:exported="false" android:stateNotNeeded="true"/>
+    <service android:name="com.google.firebase.sessions.SessionLifecycleService" android:enabled="false" android:exported="false"/>
+    <provider android:name="com.google.firebase.provider.FirebaseInitProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.firebaseinitprovider" android:initOrder="100" android:directBootAware="true"/>
+    <provider android:name="com.facebook.internal.FacebookInitProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.FacebookInitProvider"/>
+    <receiver android:name="com.facebook.CurrentAccessTokenExpirationBroadcastReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="com.facebook.sdk.ACTION_CURRENT_ACCESS_TOKEN_CHANGED"/>
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.facebook.AuthenticationTokenManager$CurrentAuthenticationTokenChangedBroadcastReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="com.facebook.sdk.ACTION_CURRENT_AUTHENTICATION_TOKEN_CHANGED"/>
+      </intent-filter>
+    </receiver>
+    <provider android:name="androidx.startup.InitializationProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.androidx-startup">
+      <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" android:value="androidx.startup"/>
+      <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" android:value="androidx.startup"/>
+      <meta-data android:name="androidx.profileinstaller.ProfileInstallerInitializer" android:value="androidx.startup"/>
+    </provider>
+    <uses-library android:name="android.ext.adservices" android:required="false"/>
+    <uses-library android:name="androidx.window.extensions" android:required="false"/>
+    <uses-library android:name="androidx.window.sidecar" android:required="false"/>
+    <meta-data android:name="com.google.android.gms.version" android:value="@7F0A0008"/>
+    <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" android:permission="android.permission.DUMP" android:enabled="true" android:exported="true" android:directBootAware="false">
+      <intent-filter>
+        <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="androidx.profileinstaller.action.SKIP_FILE"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="androidx.profileinstaller.action.SAVE_PROFILE"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION"/>
+      </intent-filter>
+    </receiver>
+    <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" android:exported="false">
+      <meta-data android:name="backend:com.google.android.datatransport.cct.CctBackendFactory" android:value="cct"/>
+    </service>
+    <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
+    <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" android:exported="false"/>
+    <activity android:theme="@7F110289" android:name="com.google.android.play.core.common.PlayCoreDialogWrapperActivity" android:exported="false" android:stateNotNeeded="true"/>
+    <service android:name="com.google.firebase.messaging.cpp.ListenerService" android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+      </intent-filter>
+    </service>
+    <service android:name="com.google.firebase.messaging.cpp.RegistrationIntentService" android:exported="false"/>
+    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@7F0700A0"/>
+    <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@7F050080"/>
+    <activity android:name="com.onevcat.uniwebview.UniWebViewProxyActivity" android:configChanges="0x000004A0"/>
+    <provider android:name="com.onevcat.uniwebview.UniWebViewFileProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.uniwebview_fileprovider" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@7F130004"/>
+    </provider>
+    <activity android:theme="@7F110287" android:name="com.yasirkula.unity.NativeShareCustomShareDialogActivity" android:exported="false"/>
+    <receiver android:name="com.yasirkula.unity.NativeShareBroadcastListener" android:exported="false"/>
+    <provider android:name="com.yasirkula.unity.NativeShareContentProvider" android:exported="false" android:authorities="com.Chillgaming.oneState.NativeShareContentProvider" android:grantUriPermissions="true"/>
+    <activity android:theme="@7F1102F3" android:name="com.vk.id.internal.auth.AuthActivity" android:exported="false" android:launchMode="2" android:configChanges="0x500015A4">
+      <meta-data android:name="VKIDClientID" android:value="52385299"/>
+      <meta-data android:name="VKIDClientSecret" android:value="P65l3tovfTsGcmQYmjUm"/>
+      <meta-data android:name="VKIDRedirectHost" android:value="vk.ru"/>
+      <meta-data android:name="VKIDRedirectScheme" android:value="vk52385299"/>
+    </activity>
+    <activity android:name="com.vk.id.internal.auth.RedirectUriReceiverActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="vk52385299" android:host="vk.ru"/>
+      </intent-filter>
+    </activity>
+    <service android:name="com.google.firebase.messaging.MessageForwardingService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+    <activity android:theme="@7F1102F2" android:name="com.vk.id.captcha.web.VKCaptchaWebViewActivity" android:launchMode="2"/>
+    <activity android:name="com.singularitygroup.deeplinkforwarder.DeepLinkForwarderActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:scheme="hotreload-app"/>
+      </intent-filter>
+    </activity>
+    <activity android:theme="@android:01030010" android:name="com.jakewharton.processphoenix.ProcessPhoenix" android:exported="false" android:process=":phoenix"/>
+    <receiver android:name="com.unity.androidnotifications.UnityNotificationManager" android:exported="false"/>
+    <meta-data android:name="com.unity.androidnotifications.exact_scheduling" android:value="0"/>
+    <meta-data android:name="custom_notification_android_activity" android:value="com.chillbase.games.ChillbaseActivity"/>
+    <service android:name="net.chillgaming.foregroundprovider.ForegroundService" android:enabled="true" android:exported="false" android:foregroundServiceType="0x00000001"/>
+    <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="816850344904"/>
+    <meta-data android:name="com.google.android.gms.games.unityVersion" android:value="0.11.01"/>
+    <activity android:theme="@android:01030011" android:name="com.google.games.bridge.NativeBridgeActivity"/>
+    <meta-data android:name="com.android.stamp.source" android:value="https://play.google.com/store"/>
+    <meta-data android:name="com.android.stamp.type" android:value="STAMP_TYPE_DISTRIBUTION_APK"/>
+    <meta-data android:name="com.android.vending.splits" android:resource="@7F13000B"/>
+    <meta-data android:name="com.android.vending.derived.apk.id" android:value="3"/>
+    <meta-data android:name="com.android.dynamic.apk.fused.modules" android:value="base"/>
+    <provider android:name="com.modmenu.ModInitProvider" android:authorities="com.Chillgaming.oneState.modmenu.init" android:exported="false" android:initOrder="2147483647"/>
+  </application>
+</manifest>

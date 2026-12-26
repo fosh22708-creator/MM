@@ -8,25 +8,31 @@ static volatile bool g_started = false;
 static volatile bool g_ready = false;
 
 static void* initThread(void*) {
-    // انتظر تحميل libil2cpp.so من اللعبة
+    g_il2cpp.stage("S1 initThread started");
+    // انتظر تحميل libil2cpp.so من اللعبة (NOLOAD فقط - داخل init)
     for (int i = 0; i < 600; i++) {   // حتى ~5 دقائق كحد أقصى
         g_il2cpp.ensureThreadAttached();
         if (g_il2cpp.init()) {
+            g_il2cpp.stage("S2 il2cpp init OK - settling 1.5s");
+            usleep(1500 * 1000); // فترة استقرار: دع Unity يكمل تهيئته بالكامل
             // الكاميرا/المشهد قد ما يكون جاهز بأول محاولة - أعد المحاولة بهدوء
             for (int k = 0; k < 30 && !g_ready; k++) {
                 if (g_esp.init()) { g_ready = true; break; }
                 usleep(1000 * 1000);
             }
             if (!g_ready) g_il2cpp.appendLog("[E] ESP init فشل بعد محاولات - شوف اللوج");
+            else g_il2cpp.stage("S3 ESP READY");
             break;
         }
         usleep(500 * 1000);
     }
+    g_il2cpp.stage("S4 initThread exiting");
     return nullptr;
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     (void)vm;
+    g_il2cpp.stage("S0 JNI_OnLoad entered");
     if (!g_started) {
         g_started = true;
         pthread_t t;

@@ -20,9 +20,12 @@ static float vecDist(const Vector3& a, const Vector3& b) {
 }
 
 bool UnityEsp::init() {
+    g_il2cpp.stage("E0 esp.init enter");
     if (!g_il2cpp.ready()) { g_il2cpp.appendLog("[E] ESP: il2cpp مو جاهز"); return false; }
     if (!resolveStaticTypes()) return false;
+    g_il2cpp.stage("E1 static types OK");
     m_world = resolveWorld();
+    g_il2cpp.stage(m_world ? "E2 world resolved" : "E2 world null (fallback later)");
     if (!m_world) g_il2cpp.appendLog("[!] ESP: World.Default ما وُجدت بعد - البوكس يشتغل، الاسم/الدم يتعبّأ لاحقاً");
     // ملاحظة v6: لا نحل الـ stashes هنا (خيط خلفي وقت تهيئة اللعبة) — تُحل كسولاً
     // من buildEspData على خيط الواجهة عندما يستقر العالم.
@@ -189,6 +192,7 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
     // فترة سماح بعد التهيئة: المشهد بعده يتحمّل والكائنات تتبدّل بسرعة —
     // أي استدعاء il2cpp بهاللحظة خطر كراش. انتظر استقرار اللعبة أولاً.
     if (nowMs() - m_readyAtMs < 2000) return "";
+    { static bool b0 = false; if (!b0) { b0 = true; R.stage("B0 buildEspData first (post-grace)"); } }
 
     // تحديث العالم إن تغيّر (دخول خادم جديد...) - كل 120 فريم فقط لتخفيف الحمل
     if (!m_world || (m_frameCounter++ % 120 == 0)) {
@@ -199,11 +203,15 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
     // حل الـ stashes كسولاً على هذا الخيط عندما يتوفر عالم مستقر
     if (m_world && m_stashWorld != m_world) {
         m_stashWorld = m_world;
+        R.stage("B1 stashes resolving (GetStash invokes)");
         resolveAllStashes();
+        R.stage("B2 stashes done");
     }
 
+    { static bool b3 = false; if (!b3) { b3 = true; R.stage("B3 camera.main invoke"); } }
     Il2CppObject* camObj = R.invoke(m_camGetMain, nullptr);
     if (!camObj) return "";
+    { static bool b4 = false; if (!b4) { b4 = true; R.stage("B4 camera.main OK"); } }
 
     // مقاسات الشاشة الحقيقية (WorldToScreenPoint ترجع بكسلاتها)
     int scrW = viewW, scrH = viewH;
@@ -224,7 +232,9 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
     int64_t now = nowMs();
     bool haveProviders = R.gchandleAvailable() ? !m_providerHandles.empty() : !m_cachedProviders.empty();
     if (!haveProviders || now - m_lastProviderRefreshMs >= 250) {
+        { static bool b5 = false; if (!b5) { b5 = true; R.stage("B5 findObjectsOfType invoke"); } }
         std::vector<void*> found = R.findObjectsOfType(m_providerClass);
+        { std::string bs = "B6 findObjects count=" + std::to_string(found.size()); R.stage(bs.c_str()); }
         m_lastProviderRefreshMs = now;
         // v6: ثبّت الكائنات بمقابض GC (تبقى حية ومؤشراتها محدّثة دائماً)
         for (uint32_t h : m_providerHandles) R.unpinObject(h);

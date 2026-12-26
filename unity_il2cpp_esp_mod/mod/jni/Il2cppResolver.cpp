@@ -2,6 +2,8 @@
 #include <dlfcn.h>
 #include <android/log.h>
 #include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
 #define LOG_TAG "UnityEspMod"
 
@@ -15,15 +17,34 @@ void Il2cppResolver::appendLog(const std::string& s) {
     if (m_log.size() > 8192) m_log.erase(0, m_log.size() - 8192);
 }
 
+void Il2cppResolver::stage(const char* s) {
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "[STAGE] %s", s);
+    int fd = open("/sdcard/Android/data/com.Chillgaming.oneState/files/UnityEspMod.log",
+                  O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) return;
+    std::string line = s;
+    line += "\n";
+    ssize_t w = write(fd, line.c_str(), line.size());
+    (void)w;
+    fsync(fd);
+    close(fd);
+}
+
 #define SYM(member, funcname) do { \
     member = reinterpret_cast<decltype(member)>(dlsym(h, funcname)); \
     if (!member) appendLog(std::string("[E] dlsym failed: ") + funcname); \
 } while (0)
 
 bool Il2cppResolver::init() {
+    // v7: NOLOAD فقط — لا نحمّل libil2cpp بأنفسنا أبداً (تحميل مبكّر قد يكسر
+    // تهيئة Unity). ننتظر اللعبة تحمّله بنفسها ثم نتصل به.
     void* h = dlopen("libil2cpp.so", RTLD_NOLOAD | RTLD_LAZY);
-    if (!h) h = dlopen("libil2cpp.so", RTLD_LAZY);
-    if (!h) { appendLog("[E] libil2cpp.so ما موجودة بعد (اللعبة ما محمّلتها)"); return false; }
+    if (!h) {
+        static bool loggedWait = false;
+        if (!loggedWait) { loggedWait = true; stage("I0 waiting-for-libil2cpp (NOLOAD)"); }
+        return false;
+    }
+    stage("I1 libil2cpp handle OK");
     m_handle = h;
 
     SYM(m_domain_get, "il2cpp_domain_get");
@@ -53,13 +74,17 @@ bool Il2cppResolver::init() {
         : "[!] GCHandle API غير متاح - المؤشرات الخام (خطر كراش أعلى)");
 
     if (!m_domain_get || !m_class_from_name || !m_runtime_invoke) {
+        stage("I2 FAIL core il2cpp symbols missing");
         appendLog("[E] دوال il2cpp الأساسية ناقصة - نسخة Unity غريبة؟");
         return false;
     }
+    stage("I2 core symbols OK");
 
     const Il2CppDomain* domain = m_domain_get();
-    if (!domain) { appendLog("[E] il2cpp_domain_get رجع null"); return false; }
+    if (!domain) { stage("I3 FAIL domain null"); return false; }
+    stage("I3 domain OK");
     if (m_thread_attach) m_thread = m_thread_attach(domain);
+    stage("I4 thread attached");
     appendLog("[I] il2cpp متصل بنجاح");
 
     unityObjectClass = findClass("UnityEngine", "Object");
@@ -68,6 +93,7 @@ bool Il2cppResolver::init() {
     cameraClass      = findClass("UnityEngine", "Camera");
     resourcesClass   = findClass("UnityEngine", "Resources");
     screenClass      = findClass("UnityEngine", "Screen");
+    stage("I5 unity classes resolved");
     appendLog("[I] UnityEngine.Object=" + std::string(unityObjectClass ? "OK" : "MISSING"));
     appendLog("[I] UnityEngine.Camera=" + std::string(cameraClass ? "OK" : "MISSING"));
 

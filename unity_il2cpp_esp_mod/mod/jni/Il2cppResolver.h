@@ -55,6 +55,7 @@ public:
     bool ready() const { return m_ready; }
     std::string log() const { std::lock_guard<std::mutex> lk(m_logMutex); return m_log; }
     void appendLog(const std::string& s);
+    void stage(const char* s); // علامة مرحلة تشخيصية: logcat + ملف UnityEspMod.log
 
     // تثبيت GC: المقبض يبقي الكائن حياً و get_target يعطي المؤشر الحالي
     // حتى بعد تنقّل GC — يحمي من المؤشرات المعلّقة بعد تبدّل المشاهد

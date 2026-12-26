@@ -10,6 +10,9 @@
 #ifndef MENU_H
 #define MENU_H
 
+#include <cstdint>
+#include <cstddef>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -61,6 +64,29 @@ void menu_mouse_wheel(float delta);
 // Draw one frame. Call this from Unity's OnPostRender (after the game has
 // rendered, so ImGui draws on top). The GL context must be current.
 void menu_render(void);
+
+// ---- Injection-mode API (APK drop-in variant) ----
+//
+// These are used when the library self-hooks the game's GL/input pipeline
+// (MENU_AUTO_HOOK). The Unity-source variant does not need them.
+
+// Install the GL + input hooks. Called automatically on load when MENU_AUTO_HOOK
+// is defined; can also be called manually.
+void menu_install_hooks(void);
+
+// Configure the ESP memory layout so the native side can read entity positions
+// straight from the game's Morpeh ECS memory (no C# needed).
+//   stashAddr  : address of the Stash<Position> object in process memory
+//   dataOffset : offset of `data` (Position[]) within the Stash object
+//   slotCount  : max number of slots to read (0 = read whole array)
+//   posOffset  : offset of Vector3.x within a Position (usually 0)
+void menu_set_esp_config(uint64_t stashAddr, size_t dataOffset,
+                         int slotCount, size_t posOffset);
+
+// Internal bridge used by the injection hook: read ESP targets from game
+// memory into `buf` (capacity `max` targets), set the internal count.
+void menu_read_esp_into(float* buf, int max);
+int  menu_get_esp_count(void);
 
 #ifdef __cplusplus
 }

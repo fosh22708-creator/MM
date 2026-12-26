@@ -27,6 +27,12 @@ set(MENU_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/menu.cpp
 )
 
+set(INJECT_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/inject.cpp
+)
+
+# ---- Variant 1: libmenu.so (Unity-source driven) ----
+# The menu is driven by C# through the menu_* C API. No hooks installed.
 add_library(menu SHARED ${IMGUI_SOURCES} ${MENU_SOURCES})
 
 target_include_directories(menu PRIVATE
@@ -50,6 +56,35 @@ endif()
 
 # Keep symbols for the extern "C" API so Unity's P/Invoke can find them.
 set_target_properties(menu PROPERTIES
+    CXX_VISIBILITY_PRESET default
+    VISIBILITY_INLINES_HIDDEN OFF
+)
+
+# ---- Variant 2: libmenu_inject.so (APK drop-in) ----
+# Self-hooks the game's GL + input pipeline on load (MENU_AUTO_HOOK). Works on
+# a packaged IL2CPP APK with no source and no Unity runtime control. Includes
+# inject.cpp (hook engine + ESP memory reader).
+add_library(menu_inject SHARED ${IMGUI_SOURCES} ${MENU_SOURCES} ${INJECT_SOURCES})
+
+target_include_directories(menu_inject PRIVATE
+    ${IMGUI_DIR}
+    ${IMGUI_DIR}/backends
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_definitions(menu_inject PRIVATE IMGUI_IMPL_OPENGL_ES3 MENU_AUTO_HOOK)
+
+if(ANDROID)
+    target_link_libraries(menu_inject PRIVATE
+        GLESv3
+        EGL
+        android
+        log
+        dl
+    )
+endif()
+
+set_target_properties(menu_inject PROPERTIES
     CXX_VISIBILITY_PRESET default
     VISIBILITY_INLINES_HIDDEN OFF
 )

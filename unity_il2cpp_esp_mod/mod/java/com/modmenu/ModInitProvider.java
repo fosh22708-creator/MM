@@ -8,13 +8,17 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 /**
  * نقطة الدخول التلقائية للمكتبة (Drop-in):
  * يُعرَّف كـ ContentProvider بالـ AndroidManifest، فيعمل قبل أي Activity.
- * يسجّل ActivityLifecycleCallbacks، وعندما تظهر UnityPlayerActivity
- * يحقن قائمة المود + طبقة ESP مباشرة — بدون أي باتش Smali.
+ * يسجّل ActivityLifecycleCallbacks ويحقن القائمة بأي نشاط ينفتح داخل اللعبة
+ * (v4: بدون الاعتماد على اسم UnityPlayerActivity — نشاط اللعبة الفعلي قد يكون
+ * باسم مخصص أو يستضيف Unity كـ Fragment، إضافة لإعادة الحقن عند كل نشاط جديد
+ * لأن كل نشاط له decorView مستقل).
  *
  * سطر الدمج الوحيد المطلوب بالـ Manifest داخل <application>:
  * <provider android:name="com.modmenu.ModInitProvider"
@@ -22,6 +26,8 @@ import android.util.Log;
  *           android:exported="false" android:initOrder="2147483647" />
  */
 public class ModInitProvider extends ContentProvider {
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public boolean onCreate() {
@@ -33,28 +39,24 @@ public class ModInitProvider extends ContentProvider {
             if (app == null && ctx instanceof Application) app = (Application) ctx;
             if (app == null) return true;
 
-            // ملاحظة v3: لا نحمّل الـ native هنا (بداية التشغيل) حتى لا نتصادم
-            // مع تحميل محرك اللعبة نفسه - التحميل يحدث عند ModLoader.init
-            // عندما تظهر UnityPlayerActivity ويكون كل شيء مستقراً.
+            // ملاحظة: لا نحمّل الـ native هنا (بداية التشغيل) حتى لا نتصادم
+            // مع تحميل محرك اللعبة نفسه — التحميل يحدث عند ModLoader.init
+            // عندما يظهر نشاط اللعبة ويكون كل شيء مستقراً.
 
             app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override
                 public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
-                    String name = activity.getClass().getName();
-                    Log.i("UnityEspMod", "activityCreated: " + name);
-                    if (isUnityActivity(activity)) {
-                        // انتظر إنشاء نافذة النشاط حتى يتوفر decorView مستقر
-                        activity.getWindow().getDecorView().post(new Runnable() {
-                            @Override
-                            public void run() {
-                                ModLoader.init(activity);
-                            }
-                        });
-                    }
+                    Log.i("UnityEspMod", "activityCreated: " + activity.getClass().getName());
+                    scheduleInject(activity);
+                }
+
+                @Override
+                public void onActivityResumed(Activity activity) {
+                    // شبكة أمان إضافية: لو فات الحقن من Created لأي سبب، يلتقطه Resumed.
+                    scheduleInject(activity);
                 }
 
                 @Override public void onActivityStarted(Activity a) {}
-                @Override public void onActivityResumed(Activity a) {}
                 @Override public void onActivityPaused(Activity a) {}
                 @Override public void onActivityStopped(Activity a) {}
                 @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
@@ -66,15 +68,26 @@ public class ModInitProvider extends ContentProvider {
         return true;
     }
 
-    /** UnityPlayerActivity نفسه أو أي كلاس يرث منه (أسماء مخصصة باللعبة) */
-    private static boolean isUnityActivity(Activity activity) {
-        Class<?> cls = activity.getClass();
-        while (cls != null) {
-            String n = cls.getName();
-            if (n.contains("UnityPlayerActivity") || n.contains("unity3d")) return true;
-            cls = cls.getSuperclass();
+    /** يؤجل حقن القائمة حتى تستقر نافذة النشاط (decorView جاهز) */
+    private void scheduleInject(final Activity activity) {
+        try {
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+            activity.getWindow().getDecorView().post(new Runnable() {
+                @Override
+                public void run() {
+                    // على الخيط الرئيسي حصراً
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        ModLoader.init(activity);
+                    } else {
+                        mainHandler.post(new Runnable() {
+                            @Override public void run() { ModLoader.init(activity); }
+                        });
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            Log.e("UnityEspMod", "scheduleInject failed", t);
         }
-        return false;
     }
 
     @Override public Cursor query(Uri uri, String[] p, String s, String[] a, String o) { return null; }

@@ -6,8 +6,12 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 /**
- * نقطة الدخول: تُستدعى من MainActivity بعد onCreate (باتش smali)
- *   invoke-static {p0}, Lcom/modmenu/ModLoader;->init(Landroid/app/Activity;)V
+ * نقطة الدخول: تُستدعى من ModInitProvider عند ظهور نشاط اللعبة
+ * (أو من باتش smali اختيارياً: ModLoader.init(Activity)).
+ *
+ * v4: الحقن لكل نشاط على حدة (كل نشاط له decorView مستقل، فالحارس العام
+ * "مرة واحدة" كان يمنع الظهور على الشاشة الحقيقية إذا مرّ نشاط مؤقت أولاً).
+ * الحماية من التكرار تتم بفحص Tag على الـ decorView نفسه.
  */
 public class ModLoader {
     static {
@@ -18,7 +22,7 @@ public class ModLoader {
         }
     }
 
-    private static boolean inited = false;
+    private static final Object INJECT_TAG = "UnityEspModMenu_injected_v4";
 
     // ---- natives (Main.cpp) ----
     public static native boolean isReady();
@@ -31,31 +35,55 @@ public class ModLoader {
             float maxDist, int maxHealth);
 
     public static void init(final Activity activity) {
-        if (inited || activity == null) return;
-        inited = true;
-        Settings.apply();
+        if (activity == null) return;
+        try {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
 
-        activity.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            final ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            if (INJECT_TAG.equals(decor.getTag())) return; // محقون مسبقاً بهذا النشاط
 
-                    ESPView espView = new ESPView(activity);
-                    espView.setLayoutParams(new FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT));
-                    decor.addView(espView);
+            Settings.apply();
 
-                    ModMenu menu = new ModMenu(activity);
-                    menu.setLayoutParams(new FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT));
-                    decor.addView(menu);
-                } catch (Throwable t) {
-                    android.util.Log.e("UnityEspMod", "init UI failed", t);
+            Runnable inject = new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (INJECT_TAG.equals(decor.getTag())) return;
+
+                        ESPView espView = new ESPView(activity);
+                        espView.setTag("UnityEspModEspView");
+                        espView.setLayoutParams(new FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT));
+                        decor.addView(espView);
+
+                        ModMenu menu = new ModMenu(activity);
+                        menu.setTag(INJECT_TAG);
+                        menu.setLayoutParams(new FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT));
+                        decor.addView(menu);
+
+                        decor.setTag(INJECT_TAG);
+                        android.util.Log.i("UnityEspMod",
+                                "MOD menu injected into " + activity.getClass().getName());
+                    } catch (Throwable t) {
+                        android.util.Log.e("UnityEspMod", "init UI failed", t);
+                    }
                 }
+            };
+
+            if (LooperIsMain()) {
+                decor.post(inject);
+            } else {
+                activity.runOnUiThread(inject);
             }
-        });
+        } catch (Throwable t) {
+            android.util.Log.e("UnityEspMod", "ModLoader.init failed", t);
+        }
+    }
+
+    private static boolean LooperIsMain() {
+        return android.os.Looper.myLooper() == android.os.Looper.getMainLooper();
     }
 }

@@ -33,7 +33,10 @@ public class ESPView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
 
-        if (Settings.enabled) {
+        boolean ready = false;
+        try { ready = ModLoader.isReady(); } catch (Throwable ignored) { }
+
+        if (Settings.enabled && ready) {
             String data = "";
             try {
                 data = ModLoader.getEspData(getWidth(), getHeight());
@@ -50,6 +53,7 @@ public class ESPView extends View {
             }
             postInvalidateDelayed(16);
         } else {
+            // المود مو جاهز/مطفّي: فحص خفيف كل ربع ثانية (بدون ضغط على اللعبة وقت التحميل)
             postInvalidateDelayed(250);
         }
     }

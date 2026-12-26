@@ -12,8 +12,12 @@ static void* initThread(void*) {
     for (int i = 0; i < 600; i++) {   // حتى ~5 دقائق كحد أقصى
         g_il2cpp.ensureThreadAttached();
         if (g_il2cpp.init()) {
-            if (g_esp.init()) g_ready = true;
-            else g_il2cpp.appendLog("[E] ESP init فشل - شوف اللوج");
+            // الكاميرا/المشهد قد ما يكون جاهز بأول محاولة - أعد المحاولة بهدوء
+            for (int k = 0; k < 30 && !g_ready; k++) {
+                if (g_esp.init()) { g_ready = true; break; }
+                usleep(1000 * 1000);
+            }
+            if (!g_ready) g_il2cpp.appendLog("[E] ESP init فشل بعد محاولات - شوف اللوج");
             break;
         }
         usleep(500 * 1000);

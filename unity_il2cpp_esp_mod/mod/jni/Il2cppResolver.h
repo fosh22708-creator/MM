@@ -62,6 +62,7 @@ public:
     Il2CppMethod* findMethod(Il2CppClass* klass, const std::string& name, int args = -1);
 
     Il2CppObject* invoke(Il2CppMethod* method, void* obj, void** params = nullptr);
+    bool takeInvokeException(); // true إن آخر invoke رمى IL2CPP exception (ويصفّر العلم)
     void* unboxValue(void* boxed); // il2cpp_value_unbox (قد ترجع nullptr إن ما وُجدت)
     template <typename T> T invokeValue(Il2CppMethod* method, void* obj, void** params, T fallback) {
         Il2CppObject* r = invoke(method, obj, params);
@@ -104,6 +105,7 @@ private:
     il2cpp_runtime_invoke_t m_runtime_invoke = nullptr;
     il2cpp_class_get_type_t m_class_get_type = nullptr;
     il2cpp_type_get_object_t m_type_get_object = nullptr;
+    bool m_lastInvokeException = false;
     il2cpp_value_unbox_t m_value_unbox = nullptr;
     il2cpp_class_get_parent_t m_class_parent = nullptr;
 };

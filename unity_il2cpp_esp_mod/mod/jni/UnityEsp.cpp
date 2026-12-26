@@ -3,9 +3,16 @@
 #include "GameConfig.h"
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 
 UnityEsp g_esp;
 EspSettings g_espSettings;
+
+static int64_t nowMs() {
+    struct timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
 
 static float vecDist(const Vector3& a, const Vector3& b) {
     float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
@@ -61,7 +68,10 @@ bool UnityEsp::resolveStaticTypes() {
         m_camGetMain = R.findMethod(R.cameraClass, "get_main", 0);
         m_camWorldToScreen = R.findMethod(R.cameraClass, "WorldToScreenPoint", 1);
     }
-    if (R.componentClass) m_compGetTransform = R.findMethod(R.componentClass, "get_transform", 0);
+    if (R.componentClass) {
+        m_compGetTransform = R.findMethod(R.componentClass, "get_transform", 0);
+        m_compGetGameObject = R.findMethod(R.componentClass, "get_gameObject", 0);
+    }
     if (R.transformClass) m_transGetPosition = R.findMethod(R.transformClass, "get_position", 0);
     if (R.screenClass) {
         m_screenGetWidth  = R.findMethod(R.screenClass, "get_width", 0);
@@ -134,19 +144,30 @@ void UnityEsp::resolveAllStashes() {
 }
 
 bool UnityEsp::stashHas(StashRef& st, uint64_t entityPacked) {
-    if (!st.obj || !st.has) return false;
+    if (m_ecsDisabled || !st.obj || !st.has) return false;
     void* params[] = { &entityPacked };
     Il2CppObject* r = g_il2cpp.invoke(reinterpret_cast<Il2CppMethod*>(st.has), st.obj, params);
+    if (g_il2cpp.takeInvokeException()) {
+        if (++m_ecsFailures > 30) {
+            m_ecsDisabled = true;
+            g_il2cpp.appendLog("[!] ESP: ECS enrichment معطّل (أخطاء متكررة) - وضع البوكس فقط");
+        }
+        return false;
+    }
     if (!r) return false;
     void* u = g_il2cpp.unboxValue(r);
     return u && *reinterpret_cast<bool*>(u);
 }
 
 int UnityEsp::stashGetInt(StashRef& st, uint64_t entityPacked) {
-    if (!st.obj || !st.getBoxed) return -1;
+    if (m_ecsDisabled || !st.obj || !st.getBoxed) return -1;
     bool exists = false;
     void* params[] = { &entityPacked, &exists };
     Il2CppObject* r = g_il2cpp.invoke(reinterpret_cast<Il2CppMethod*>(st.getBoxed), st.obj, params);
+    if (g_il2cpp.takeInvokeException()) {
+        if (++m_ecsFailures > 30) m_ecsDisabled = true;
+        return -1;
+    }
     if (!r || !exists) return -1;
     void* u = g_il2cpp.unboxValue(r);
     if (!u) return -1;
@@ -163,11 +184,13 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
     m_lastCount = 0;
     if (!m_ready || !s.enabled) return "";
 
-    // تحديث العالم إن تغيّر (دخول خادم جديد...)
-    void* curWorld = resolveWorld();
-    if (curWorld && curWorld != m_world) {
-        m_world = curWorld;
-        resolveAllStashes();
+    // تحديث العالم إن تغيّر (دخول خادم جديد...) - كل 120 فريم فقط لتخفيف الحمل
+    if (!m_world || (m_frameCounter++ % 120 == 0)) {
+        void* curWorld = resolveWorld();
+        if (curWorld && curWorld != m_world) {
+            m_world = curWorld;
+            resolveAllStashes();
+        }
     }
 
     Il2CppObject* camObj = R.invoke(m_camGetMain, nullptr);
@@ -187,13 +210,18 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
         if (camTr) camPos = R.invokeValue<Vector3>(m_transGetPosition, camTr, nullptr, camPos);
     }
 
-    std::vector<void*> providers = R.findObjectsOfType(m_providerClass);
-    if (!m_world && !providers.empty()) {
-        if (tryWorldFallback(providers[0])) resolveAllStashes();
+    // تحديث قائمة اللاعبين كل 250ms فقط (FindObjectsOfTypeAll ثقيل جداً كل فريم
+    // ويسبب ضغط GC/تجميد خصوصاً ببداية تحميل المشهد)
+    int64_t now = nowMs();
+    if (m_cachedProviders.empty() || now - m_lastProviderRefreshMs >= 250) {
+        m_cachedProviders = R.findObjectsOfType(m_providerClass);
+        m_lastProviderRefreshMs = now;
+        if (!m_world && !m_cachedProviders.empty()) {
+            if (tryWorldFallback(m_cachedProviders[0])) resolveAllStashes();
+        }
     }
-
-    // دوال GameObject (فلتر النشط)
-    Il2CppMethod* compGetGO = R.componentClass ? R.findMethod(R.componentClass, "get_gameObject", 0) : nullptr;
+    const std::vector<void*>& providers = m_cachedProviders;
+    Il2CppMethod* compGetGO = m_compGetGameObject;
 
     std::string out;
     char line[512];
@@ -217,6 +245,8 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
 
         Vector3 feet = R.invokeValue<Vector3>(m_transGetPosition, rootTr, nullptr, Vector3{0, -9999, 0});
         if (feet.y < -9000) continue;
+        if (!std::isfinite(feet.x) || !std::isfinite(feet.y) || !std::isfinite(feet.z)) continue;
+        if (std::fabs(feet.x) > 1e6f || std::fabs(feet.y) > 1e6f || std::fabs(feet.z) > 1e6f) continue;
 
         Vector3 head = feet; head.y += 1.8f;
         if (headTr) {

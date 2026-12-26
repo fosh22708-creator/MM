@@ -130,7 +130,15 @@ Il2CppMethod* Il2cppResolver::findMethod(Il2CppClass* klass, const std::string& 
 Il2CppObject* Il2cppResolver::invoke(Il2CppMethod* method, void* obj, void** params) {
     if (!method || !m_runtime_invoke) return nullptr;
     void* exc = nullptr;
-    return m_runtime_invoke(method, obj, params, &exc);
+    Il2CppObject* r = m_runtime_invoke(method, obj, params, &exc);
+    m_lastInvokeException = (exc != nullptr);
+    return r;
+}
+
+bool Il2cppResolver::takeInvokeException() {
+    bool v = m_lastInvokeException;
+    m_lastInvokeException = false;
+    return v;
 }
 
 void* Il2cppResolver::unboxValue(void* boxed) {

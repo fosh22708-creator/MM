@@ -8,6 +8,7 @@
 #include <string>
 #include <cstdint>
 #include <cstddef>
+#include <vector>
 
 struct Il2CppClass;
 struct Il2CppMethod;
@@ -64,6 +65,12 @@ private:
     Il2CppMethod* m_camGetMain = nullptr;
     Il2CppMethod* m_camWorldToScreen = nullptr;
     Il2CppMethod* m_compGetTransform = nullptr;
+    Il2CppMethod* m_compGetGameObject = nullptr;
+    std::vector<void*> m_cachedProviders;
+    int64_t m_lastProviderRefreshMs = 0;
+    int m_frameCounter = 0;
+    int m_ecsFailures = 0;
+    bool m_ecsDisabled = false;
     Il2CppMethod* m_transGetPosition = nullptr;
     Il2CppMethod* m_goActiveInHierarchy = nullptr;
     Il2CppMethod* m_screenGetWidth = nullptr;

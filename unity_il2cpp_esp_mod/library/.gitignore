@@ -1,0 +1,5 @@
+# نواتج البناء (تتولد بـ scripts/build_library.sh عندك محلياً)
+*.so
+*.dex
+SHA256SUMS
+MANIFEST.json

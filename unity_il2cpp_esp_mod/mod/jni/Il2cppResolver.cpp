@@ -1,0 +1,196 @@
+#include "Il2cppResolver.h"
+#include <dlfcn.h>
+#include <android/log.h>
+#include <cstring>
+
+#define LOG_TAG "UnityEspMod"
+
+Il2cppResolver g_il2cpp;
+
+void Il2cppResolver::appendLog(const std::string& s) {
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "%s", s.c_str());
+    if (!m_log.empty()) m_log += "\n";
+    m_log += s;
+    if (m_log.size() > 8192) m_log.erase(0, m_log.size() - 8192);
+}
+
+#define SYM(member, funcname) do { \
+    member = reinterpret_cast<decltype(member)>(dlsym(h, funcname)); \
+    if (!member) appendLog(std::string("[E] dlsym failed: ") + funcname); \
+} while (0)
+
+bool Il2cppResolver::init() {
+    void* h = dlopen("libil2cpp.so", RTLD_NOLOAD | RTLD_LAZY);
+    if (!h) h = dlopen("libil2cpp.so", RTLD_LAZY);
+    if (!h) { appendLog("[E] libil2cpp.so ما موجودة بعد (اللعبة ما محمّلتها)"); return false; }
+    m_handle = h;
+
+    SYM(m_domain_get, "il2cpp_domain_get");
+    SYM(m_thread_attach, "il2cpp_thread_attach");
+    SYM(m_thread_current, "il2cpp_thread_current");
+    SYM(m_get_assemblies, "il2cpp_domain_get_assemblies");
+    SYM(m_assembly_image, "il2cpp_assembly_get_image");
+    SYM(m_class_from_name, "il2cpp_class_from_name");
+    SYM(m_field_offset, "il2cpp_field_get_offset");
+    SYM(m_field_type, "il2cpp_field_get_type");
+    SYM(m_type_name, "il2cpp_type_get_name");
+    SYM(m_field_from_name, "il2cpp_class_get_field_from_name");
+    SYM(m_method_from_name, "il2cpp_class_get_method_from_name");
+    SYM(m_runtime_invoke, "il2cpp_runtime_invoke");
+    SYM(m_class_get_type, "il2cpp_class_get_type");
+    SYM(m_type_get_object, "il2cpp_type_get_object");
+    // il2cpp_value_unbox موجودة بمعظم نسخ Unity؛ إن غابت بنستخدم صندوق يدوي
+    m_value_unbox = reinterpret_cast<il2cpp_value_unbox_t>(dlsym(h, "il2cpp_value_unbox"));
+
+    if (!m_domain_get || !m_class_from_name || !m_runtime_invoke) {
+        appendLog("[E] دوال il2cpp الأساسية ناقصة - نسخة Unity غريبة؟");
+        return false;
+    }
+
+    const Il2CppDomain* domain = m_domain_get();
+    if (!domain) { appendLog("[E] il2cpp_domain_get رجع null"); return false; }
+    if (m_thread_attach) m_thread = m_thread_attach(domain);
+    appendLog("[I] il2cpp متصل بنجاح");
+
+    unityObjectClass = findClass("UnityEngine", "Object");
+    componentClass   = findClass("UnityEngine", "Component");
+    transformClass   = findClass("UnityEngine", "Transform");
+    cameraClass      = findClass("UnityEngine", "Camera");
+    resourcesClass   = findClass("UnityEngine", "Resources");
+    screenClass      = findClass("UnityEngine", "Screen");
+    appendLog("[I] UnityEngine.Object=" + std::string(unityObjectClass ? "OK" : "MISSING"));
+    appendLog("[I] UnityEngine.Camera=" + std::string(cameraClass ? "OK" : "MISSING"));
+
+    m_ready = true;
+    return true;
+}
+
+void Il2cppResolver::ensureThreadAttached() {
+    if (!m_domain_get || !m_thread_attach) return;
+    if (m_thread_current && m_thread_current()) return;
+    const Il2CppDomain* domain = m_domain_get();
+    if (domain) m_thread_attach(domain);
+}
+
+Il2CppClass* Il2cppResolver::findClass(const std::string& ns, const std::string& name) {
+    if (!m_ready && !m_domain_get) return nullptr;
+    const Il2CppDomain* domain = m_domain_get();
+    size_t count = 0;
+    const Il2CppAssembly** assemblies = m_get_assemblies(domain, &count);
+    for (size_t i = 0; i < count; i++) {
+        const Il2CppImage* img = m_assembly_image(assemblies[i]);
+        Il2CppClass* k = m_class_from_name(img, ns.c_str(), name.c_str());
+        if (k) return k;
+    }
+    return nullptr;
+}
+
+Il2CppClass* Il2cppResolver::findClassAnyImage(const std::string& name) {
+    // جرّب namespace فاضي أولاً بكل الـ assemblies، وبعدها كلاس جاهز من GameConfig
+    const Il2CppDomain* domain = m_domain_get();
+    size_t count = 0;
+    const Il2CppAssembly** assemblies = m_get_assemblies(domain, &count);
+    for (size_t i = 0; i < count; i++) {
+        const Il2CppImage* img = m_assembly_image(assemblies[i]);
+        Il2CppClass* k = m_class_from_name(img, "", name.c_str());
+        if (k) return k;
+    }
+    return nullptr;
+}
+
+size_t Il2cppResolver::fieldOffset(Il2CppClass* klass, const std::string& fieldName) {
+    if (!klass || fieldName.empty() || !m_field_from_name) return SIZE_MAX;
+    Il2CppField* f = m_field_from_name(klass, fieldName.c_str());
+    if (!f) return SIZE_MAX;
+    return m_field_offset(f);
+}
+
+size_t Il2cppResolver::fieldOffsetWalk(Il2CppClass* klass, const std::string& fieldName) {
+    // il2cpp_class_get_field_from_name تبحث بالكلاس الحالي فقط ببعض النسخ؛
+    // مثلاً cachedEntity معرّف بـ EntityProvider الأب. نمشي بالوراثة احتياطياً.
+    for (Il2CppClass* k = klass; k; k = m_class_parent ? m_class_parent(k) : nullptr) {
+        size_t off = fieldOffset(k, fieldName);
+        if (off != SIZE_MAX) return off;
+        if (!m_class_parent) break;
+    }
+    return SIZE_MAX;
+}
+
+Il2CppMethod* Il2cppResolver::findMethod(Il2CppClass* klass, const std::string& name, int args) {
+    if (!klass || !m_method_from_name) return nullptr;
+    // args<0: جرّب 0..3 (il2cpp_class_get_method_from_name تحتاج العدد بالضبط)
+    if (args >= 0) return m_method_from_name(klass, name.c_str(), args);
+    for (int n = 0; n <= 3; n++) {
+        Il2CppMethod* m = m_method_from_name(klass, name.c_str(), n);
+        if (m) return m;
+    }
+    return nullptr;
+}
+
+Il2CppObject* Il2cppResolver::invoke(Il2CppMethod* method, void* obj, void** params) {
+    if (!method || !m_runtime_invoke) return nullptr;
+    void* exc = nullptr;
+    return m_runtime_invoke(method, obj, params, &exc);
+}
+
+void* Il2cppResolver::unboxValue(void* boxed) {
+    if (!boxed) return nullptr;
+    if (m_value_unbox) return m_value_unbox(reinterpret_cast<Il2CppObject*>(boxed));
+    // احتياطي يدوي: الـboxed struct بعد ترويسة Il2CppObject (klass+monitor=16 بايت)
+    return (char*)boxed + sizeof(void*) * 2;
+}
+
+std::vector<void*> Il2cppResolver::findObjectsOfType(Il2CppClass* klass) {
+    std::vector<void*> result;
+    if (!klass || !resourcesClass || !m_class_get_type || !m_type_get_object) return result;
+
+    Il2CppObject* typeObj = m_type_get_object(m_class_get_type(klass));
+    if (!typeObj) return result;
+
+    Il2CppMethod* m = findMethod(resourcesClass, "FindObjectsOfTypeAll", 1);
+    if (!m) return result;
+
+    void* params[] = { typeObj };
+    Il2CppObject* arr = invoke(m, nullptr, params);
+    if (!arr) return result;
+
+    // Il2CppArray: {klass, monitor, bounds, max_length} وبعدها العناصر
+    struct ArrayLayout { void* klass; void* monitor; void* bounds; uintptr_t max_length; };
+    auto* layout = reinterpret_cast<ArrayLayout*>(arr);
+    if (layout->max_length > 4096) return result; // حماية من قراءة غلط
+    auto** data = reinterpret_cast<void**>(layout + 1);
+    for (uintptr_t i = 0; i < layout->max_length; i++)
+        if (data[i]) result.push_back(data[i]);
+    return result;
+}
+
+std::string Il2cppResolver::readIl2CppString(void* strObj) {
+    if (!strObj) return "";
+    auto* s = reinterpret_cast<Il2CppStringView*>(strObj);
+    std::string out;
+    out.reserve(s->length);
+    for (int32_t i = 0; i < s->length; i++) {
+        uint32_t c = s->chars[i];
+        if (c < 0x80) out += (char)c;
+        else if (c < 0x800) { out += (char)(0xC0 | (c >> 6)); out += (char)(0x80 | (c & 0x3F)); }
+        else { out += (char)(0xE0 | (c >> 12)); out += (char)(0x80 | ((c >> 6) & 0x3F)); out += (char)(0x80 | (c & 0x3F)); }
+    }
+    return out;
+}
+
+bool Il2cppResolver::readBool(void* obj, size_t off) {
+    if (!obj || off == SIZE_MAX) return false;
+    return *(bool*)((uintptr_t)obj + off);
+}
+int Il2cppResolver::readInt(void* obj, size_t off) {
+    if (!obj || off == SIZE_MAX) return 0;
+    return *(int*)((uintptr_t)obj + off);
+}
+float Il2cppResolver::readFloat(void* obj, size_t off) {
+    if (!obj || off == SIZE_MAX) return 0.f;
+    return *(float*)((uintptr_t)obj + off);
+}
+void* Il2cppResolver::readPtr(void* obj, size_t off) {
+    if (!obj || off == SIZE_MAX) return nullptr;
+    return *(void**)((uintptr_t)obj + off);
+}

@@ -33,8 +33,9 @@ public class ModInitProvider extends ContentProvider {
             if (app == null && ctx instanceof Application) app = (Application) ctx;
             if (app == null) return true;
 
-            // تحميل الـ native فوراً (يبدأ خيط انتظار libil2cpp بـ JNI_OnLoad)
-            Settings.apply();
+            // ملاحظة v3: لا نحمّل الـ native هنا (بداية التشغيل) حتى لا نتصادم
+            // مع تحميل محرك اللعبة نفسه - التحميل يحدث عند ModLoader.init
+            // عندما تظهر UnityPlayerActivity ويكون كل شيء مستقراً.
 
             app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override

@@ -1,0 +1,272 @@
+#include "UnityEsp.h"
+#include "Il2cppResolver.h"
+#include "GameConfig.h"
+#include <cmath>
+#include <cstdio>
+
+UnityEsp g_esp;
+EspSettings g_espSettings;
+
+static float vecDist(const Vector3& a, const Vector3& b) {
+    float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+bool UnityEsp::init() {
+    if (!g_il2cpp.ready()) { g_il2cpp.appendLog("[E] ESP: il2cpp مو جاهز"); return false; }
+    if (!resolveStaticTypes()) return false;
+    m_world = resolveWorld();
+    if (m_world) resolveAllStashes();
+    else g_il2cpp.appendLog("[!] ESP: World.Default ما وُجدت بعد - البوكس يشتغل، الاسم/الدم يتعبّأ لاحقاً");
+    m_ready = true;
+    g_il2cpp.appendLog("[I] ESP init OK (PedViewProvider paths resolved)");
+    return true;
+}
+
+bool UnityEsp::resolveStaticTypes() {
+    auto& R = g_il2cpp;
+
+    m_providerClass = R.findClass(PED_PROVIDER_NAMESPACE, PED_PROVIDER_CLASS);
+    if (!m_providerClass) m_providerClass = R.findClassAnyImage(PED_PROVIDER_CLASS);
+    if (!m_providerClass) { R.appendLog("[E] ESP: PedViewProvider ما وُجد"); return false; }
+
+    m_offSerializedData = R.fieldOffsetWalk(m_providerClass, FIELD_SERIALIZED_DATA);
+    m_offCachedEntity   = R.fieldOffsetWalk(m_providerClass, FIELD_CACHED_ENTITY);
+    if (m_offSerializedData == SIZE_MAX) m_offSerializedData = 0x28;  // من الـdump
+    if (m_offCachedEntity == SIZE_MAX)   m_offCachedEntity = 0x20;   // من الـdump
+
+    // أوفسيتات داخل struct الـ PedView (نسبية لبداية الـ struct)
+    Il2CppClass* pedViewClass = R.findClass(PED_PROVIDER_NAMESPACE, PEDVIEW_STRUCT_CLASS);
+    if (!pedViewClass) pedViewClass = R.findClassAnyImage(PEDVIEW_STRUCT_CLASS);
+    m_offRoot = PEDVIEW_ROOT_OFFSET_FALLBACK;
+    m_offHead = PEDVIEW_HEAD_OFFSET_FALLBACK;
+    if (pedViewClass) {
+        size_t r = R.fieldOffset(pedViewClass, FIELD_ROOT_TRANSFORM);
+        size_t h = R.fieldOffset(pedViewClass, FIELD_HEAD_BONE);
+        if (r != SIZE_MAX) m_offRoot = r;
+        if (h != SIZE_MAX) m_offHead = h;
+    }
+    char buf[256];
+    snprintf(buf, sizeof(buf), "[I] ESP offsets: serializedData=0x%zx root=+0x%zx head=+0x%zx entity=0x%zx",
+             m_offSerializedData, m_offRoot, m_offHead, m_offCachedEntity);
+    R.appendLog(buf);
+
+    // World.get_Default
+    Il2CppClass* worldClass = R.findClass(MORPEH_WORLD_NAMESPACE, MORPEH_WORLD_CLASS);
+    if (worldClass) m_worldGetDefault = R.findMethod(worldClass, "get_Default", 0);
+    if (!m_worldGetDefault) R.appendLog("[!] ESP: World.get_Default ما وُجد");
+
+    // Unity APIs
+    if (R.cameraClass) {
+        m_camGetMain = R.findMethod(R.cameraClass, "get_main", 0);
+        m_camWorldToScreen = R.findMethod(R.cameraClass, "WorldToScreenPoint", 1);
+    }
+    if (R.componentClass) m_compGetTransform = R.findMethod(R.componentClass, "get_transform", 0);
+    if (R.transformClass) m_transGetPosition = R.findMethod(R.transformClass, "get_position", 0);
+    if (R.screenClass) {
+        m_screenGetWidth  = R.findMethod(R.screenClass, "get_width", 0);
+        m_screenGetHeight = R.findMethod(R.screenClass, "get_height", 0);
+    }
+    Il2CppClass* goClass = R.findClass("UnityEngine", "GameObject");
+    if (goClass) m_goActiveInHierarchy = R.findMethod(goClass, "get_activeInHierarchy", 0);
+
+    if (!m_camGetMain || !m_camWorldToScreen || !m_transGetPosition) {
+        R.appendLog("[E] ESP: دوال كاميرا/ترانسفورم ناقصة");
+        return false;
+    }
+    return true;
+}
+
+void* UnityEsp::resolveWorld() {
+    if (m_worldGetDefault) {
+        void* w = g_il2cpp.invoke(m_worldGetDefault, nullptr);
+        if (w) return w;
+    }
+    return nullptr;
+}
+
+bool UnityEsp::tryWorldFallback(void* firstProvider) {
+    // PedViewProvider.stash (Stash<PedView>) -> .world (داخل Stash<T>)
+    auto& R = g_il2cpp;
+    size_t offStash = R.fieldOffsetWalk(m_providerClass, "stash");
+    if (offStash == SIZE_MAX) offStash = 0x1C0; // من الـdump
+    void* stash = R.readPtr(firstProvider, offStash);
+    if (!stash) return false;
+    Il2CppClass* stashClass = R.objectClass(stash);
+    size_t offWorld = R.fieldOffsetWalk(stashClass, "world");
+    if (offWorld == SIZE_MAX) return false;
+    m_world = R.readPtr(stash, offWorld);
+    return m_world != nullptr;
+}
+
+bool UnityEsp::resolveStash(const char* ns, const char* cls, StashRef& out) {
+    auto& R = g_il2cpp;
+    out = StashRef{};
+    if (!m_world) return false;
+    Il2CppClass* compClass = R.findClass(ns, cls);
+    if (!compClass) compClass = R.findClassAnyImage(cls);
+    if (!compClass) { R.appendLog(std::string("[!] Stash: الكلاس ما وُجد ") + cls); return false; }
+
+    Il2CppMethod* getStash = R.findMethod(compClass, "GetStash", 1);
+    if (!getStash) { R.appendLog(std::string("[!] Stash: GetStash مفقودة ") + cls); return false; }
+
+    void* params[] = { m_world };
+    Il2CppObject* obj = R.invoke(getStash, nullptr, params);
+    if (!obj) { R.appendLog(std::string("[!] Stash: GetStash رجعت null ") + cls); return false; }
+
+    out.obj = obj;
+    Il2CppClass* instClass = R.objectClass(obj);
+    out.has = R.findMethod(instClass, "Has", 1);
+    out.getBoxed = R.findMethod(instClass, "GetBoxed", 2);
+    if (!out.has) R.appendLog(std::string("[!] Stash: Has مفقودة على ") + cls);
+    return true;
+}
+
+void UnityEsp::resolveAllStashes() {
+    resolveStash(HEALTH_NAMESPACE, HEALTH_CLASS, m_stHealth);
+    resolveStash(HEALTH_NAMESPACE, ARMOR_CLASS, m_stArmor);
+    resolveStash(DIGITALID_NAMESPACE, DIGITALID_CLASS, m_stDigitalId);
+    resolveStash(PEDVIEWLOCAL_NAMESPACE, PEDVIEWLOCAL_CLASS, m_stLocal);
+    resolveStash(DIGITALID_NAMESPACE, LOCALPLAYER_CLASS, m_stLocalPlayer);
+    resolveStash(PEDVIEWLOCAL_NAMESPACE, PEDVIEWDEAD_CLASS, m_stDead);
+    resolveStash(PEDNPC_NAMESPACE, PEDNPC_CLASS, m_tagNpc);
+    g_il2cpp.appendLog("[I] ESP stashes resolved (Health/Armor/DigitalId/Local/NPC/Dead)");
+}
+
+bool UnityEsp::stashHas(StashRef& st, uint64_t entityPacked) {
+    if (!st.obj || !st.has) return false;
+    void* params[] = { &entityPacked };
+    Il2CppObject* r = g_il2cpp.invoke(reinterpret_cast<Il2CppMethod*>(st.has), st.obj, params);
+    if (!r) return false;
+    void* u = g_il2cpp.unboxValue(r);
+    return u && *reinterpret_cast<bool*>(u);
+}
+
+int UnityEsp::stashGetInt(StashRef& st, uint64_t entityPacked) {
+    if (!st.obj || !st.getBoxed) return -1;
+    bool exists = false;
+    void* params[] = { &entityPacked, &exists };
+    Il2CppObject* r = g_il2cpp.invoke(reinterpret_cast<Il2CppMethod*>(st.getBoxed), st.obj, params);
+    if (!r || !exists) return -1;
+    void* u = g_il2cpp.unboxValue(r);
+    if (!u) return -1;
+    return *reinterpret_cast<int*>(u); // Health.value / Armor.value عند 0x0
+}
+
+uint32_t UnityEsp::stashGetUint(StashRef& st, uint64_t entityPacked) {
+    int v = stashGetInt(st, entityPacked);
+    return v < 0 ? 0 : (uint32_t)v;
+}
+
+std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
+    auto& R = g_il2cpp;
+    m_lastCount = 0;
+    if (!m_ready || !s.enabled) return "";
+
+    // تحديث العالم إن تغيّر (دخول خادم جديد...)
+    void* curWorld = resolveWorld();
+    if (curWorld && curWorld != m_world) {
+        m_world = curWorld;
+        resolveAllStashes();
+    }
+
+    Il2CppObject* camObj = R.invoke(m_camGetMain, nullptr);
+    if (!camObj) return "";
+
+    // مقاسات الشاشة الحقيقية (WorldToScreenPoint ترجع بكسلاتها)
+    int scrW = viewW, scrH = viewH;
+    if (m_screenGetWidth)  { int v = R.invokeValue<int>(m_screenGetWidth, nullptr, nullptr, 0);  if (v > 0) scrW = v; }
+    if (m_screenGetHeight) { int v = R.invokeValue<int>(m_screenGetHeight, nullptr, nullptr, 0); if (v > 0) scrH = v; }
+    if (scrW <= 0 || scrH <= 0 || viewW <= 0 || viewH <= 0) return "";
+    float scaleX = (float)viewW / scrW, scaleY = (float)viewH / scrH;
+
+    // موقع الكاميرا (للمسافة)
+    Vector3 camPos{0, 0, 0};
+    if (m_compGetTransform) {
+        Il2CppObject* camTr = R.invoke(m_compGetTransform, camObj);
+        if (camTr) camPos = R.invokeValue<Vector3>(m_transGetPosition, camTr, nullptr, camPos);
+    }
+
+    std::vector<void*> providers = R.findObjectsOfType(m_providerClass);
+    if (!m_world && !providers.empty()) {
+        if (tryWorldFallback(providers[0])) resolveAllStashes();
+    }
+
+    // دوال GameObject (فلتر النشط)
+    Il2CppMethod* compGetGO = R.componentClass ? R.findMethod(R.componentClass, "get_gameObject", 0) : nullptr;
+
+    std::string out;
+    char line[512];
+    int drawn = 0;
+
+    for (void* prov : providers) {
+        if (drawn >= 128) break;
+        uintptr_t base = (uintptr_t)prov + m_offSerializedData;
+        void* rootTr = R.readPtr((void*)base, m_offRoot);
+        if (!rootTr) continue;
+        void* headTr = R.readPtr((void*)base, m_offHead);
+
+        // تخطي البروفايدرز غير النشطة (المجمّعة/المخفية)
+        if (m_goActiveInHierarchy && compGetGO) {
+            Il2CppObject* go = R.invoke(compGetGO, prov);
+            if (go) {
+                bool active = R.invokeValue<bool>(m_goActiveInHierarchy, go, nullptr, true);
+                if (!active) continue;
+            }
+        }
+
+        Vector3 feet = R.invokeValue<Vector3>(m_transGetPosition, rootTr, nullptr, Vector3{0, -9999, 0});
+        if (feet.y < -9000) continue;
+
+        Vector3 head = feet; head.y += 1.8f;
+        if (headTr) {
+            Vector3 hb = R.invokeValue<Vector3>(m_transGetPosition, headTr, nullptr, Vector3{0, -9999, 0});
+            if (hb.y > -9000) head = hb;
+        }
+
+        float dist = vecDist(camPos, feet);
+        if (s.maxDistance > 0 && dist > s.maxDistance) continue;
+
+        void* pFeet[] = { &feet };
+        Vector3 sf = R.invokeValue<Vector3>(m_camWorldToScreen, camObj, pFeet, Vector3{0, 0, -1});
+        if (sf.z <= 0) continue; // خلف الكاميرا
+        void* pHead[] = { &head };
+        Vector3 sh = R.invokeValue<Vector3>(m_camWorldToScreen, camObj, pHead, sf);
+
+        float feetX = sf.x * scaleX, feetY = (scrH - sf.y) * scaleY;
+        float headX = sh.x * scaleX, headY = (scrH - sh.y) * scaleY;
+        float boxH = std::fabs(feetY - headY);
+        if (boxH < 4) continue;
+        float boxW = boxH * 0.5f;
+        float cx = (feetX + headX) * 0.5f;
+        float x1 = cx - boxW / 2, x2 = cx + boxW / 2;
+        float y1 = headY, y2 = feetY;
+
+        // بيانات ECS
+        uint64_t entityPacked = 0;
+        if (m_offCachedEntity != SIZE_MAX)
+            entityPacked = *(uint64_t*)((uintptr_t)prov + m_offCachedEntity);
+
+        int flags = 0;
+        int hp = -1, armor = -1;
+        uint32_t digitalId = 0;
+        if (entityPacked != 0 && m_world) {
+            bool isLocal = stashHas(m_stLocal, entityPacked) || stashHas(m_stLocalPlayer, entityPacked);
+            if (isLocal) { flags |= 1; if (!s.showSelf) continue; }
+            if (stashHas(m_tagNpc, entityPacked)) { flags |= 2; if (s.onlyPlayers) continue; }
+            if (stashHas(m_stDead, entityPacked)) { flags |= 4; if (s.hideDead) continue; }
+            hp = stashGetInt(m_stHealth, entityPacked);
+            armor = stashGetInt(m_stArmor, entityPacked);
+            digitalId = stashGetUint(m_stDigitalId, entityPacked);
+        }
+
+        snprintf(line, sizeof(line), "%.1f|%.1f|%.1f|%.1f|%d|%d|%u|%.1f|%d",
+                 x1, y1, x2, y2, hp, armor, digitalId, dist, flags);
+        if (!out.empty()) out += "\n";
+        out += line;
+        drawn++;
+    }
+
+    m_lastCount = drawn;
+    return out;
+}

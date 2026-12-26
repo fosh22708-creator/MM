@@ -3,3 +3,11 @@ tools/
 
 # Godot editor cache (never commit!)
 godot_mbappe/.godot/
+
+# Unity IL2CPP mod work (dumps/APKs/native build outputs - never commit!)
+unity_il2cpp_esp_mod/input/dump.cs
+unity_il2cpp_esp_mod/input/*.apk
+unity_il2cpp_esp_mod/mod/libs/
+unity_il2cpp_esp_mod/mod/obj/
+*.keystore
+*.jks

@@ -1,0 +1,10 @@
+{
+  "name": "UnityEspMod (MobESP Lib)",
+  "version": "1.0.0",
+  "entry": "com.modmenu.ModInitProvider (ContentProvider) أو ModLoader.init(Activity)",
+  "dex": "classes2.dex -> جذر الـ APK",
+  "native": "libmod.so -> lib/<abi>/ (انسخ الـ ABI الموجود باللعبة فقط)",
+  "manifest_patch": "provider واحد داخل <application> (scripts/patch_manifest.py)",
+  "game_target": "Unity IL2CPP + Morpeh ECS (PedViewProvider ESP)",
+  "files": ["./arm64-v8a/libmod.so", "./armeabi-v7a/libmod.so", "./classes2.dex"]
+}

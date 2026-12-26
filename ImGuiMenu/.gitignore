@@ -1,0 +1,10 @@
+# Build artifacts
+build/
+*.so
+*.o
+*.a
+
+# IDE
+.vscode/
+.idea/
+*.swp

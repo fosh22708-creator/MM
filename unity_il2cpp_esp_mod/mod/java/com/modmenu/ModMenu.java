@@ -56,9 +56,9 @@ public class ModMenu extends FrameLayout {
         btnBg.setColor(Color.argb(200, 30, 30, 30));
         btnBg.setCornerRadius(40f);
         modBtn.setBackground(btnBg);
-        FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(140, 110);
+        FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(200, 150);
         btnLp.gravity = Gravity.TOP | Gravity.START;
-        btnLp.setMargins(24, 120, 0, 0);
+        btnLp.setMargins(30, 150, 0, 0);
         addView(modBtn, btnLp);
 
         // --- اللوحة ---

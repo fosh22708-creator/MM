@@ -47,29 +47,40 @@ public class ModLoader {
             Runnable inject = new Runnable() {
                 @Override
                 public void run() {
+                    if (INJECT_TAG.equals(decor.getTag())) return;
+                    decor.setTag(INJECT_TAG);
+
+                    // 1) القائمة أولاً (الزر) — حتى لو فشل أي شيء ثاني تبقى ظاهرة
                     try {
-                        if (INJECT_TAG.equals(decor.getTag())) return;
-
-                        ESPView espView = new ESPView(activity);
-                        espView.setTag("UnityEspModEspView");
-                        espView.setLayoutParams(new FrameLayout.LayoutParams(
-                                FrameLayout.LayoutParams.MATCH_PARENT,
-                                FrameLayout.LayoutParams.MATCH_PARENT));
-                        decor.addView(espView);
-
                         ModMenu menu = new ModMenu(activity);
                         menu.setTag(INJECT_TAG);
                         menu.setLayoutParams(new FrameLayout.LayoutParams(
                                 FrameLayout.LayoutParams.MATCH_PARENT,
                                 FrameLayout.LayoutParams.MATCH_PARENT));
                         decor.addView(menu);
-
-                        decor.setTag(INJECT_TAG);
-                        android.util.Log.i("UnityEspMod",
-                                "MOD menu injected into " + activity.getClass().getName());
                     } catch (Throwable t) {
-                        android.util.Log.e("UnityEspMod", "init UI failed", t);
+                        android.util.Log.e("UnityEspMod", "menu add failed", t);
                     }
+
+                    // 2) طبقة ESP بمعزل — فشلها لا يمنع ظهور القائمة أبداً
+                    try {
+                        ESPView espView = new ESPView(activity);
+                        espView.setTag("UnityEspModEspView");
+                        espView.setLayoutParams(new FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT));
+                        decor.addView(espView);
+                    } catch (Throwable t) {
+                        android.util.Log.e("UnityEspMod", "espView add failed", t);
+                    }
+
+                    android.util.Log.i("UnityEspMod",
+                            "MOD menu injected into " + activity.getClass().getName());
+                    // تنبيه بصري للتشخيص: إذا ما طلع هذا التنبيه فالحقن ما وصل أصلاً
+                    try {
+                        android.widget.Toast.makeText(activity,
+                                "MOD INJECTED OK", android.widget.Toast.LENGTH_LONG).show();
+                    } catch (Throwable ignored) {}
                 }
             };
 

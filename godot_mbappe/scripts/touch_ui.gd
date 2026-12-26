@@ -6,7 +6,7 @@ extends Control
 const JOY_RADIUS: float = 135.0
 const KNOB_RADIUS: float = 62.0
 const DEAD_ZONE: float = 0.08
-const VERSION_BADGE := "PES v64 - Matching Buttons"
+const VERSION_BADGE := "PES v66 - Pro Buttons"
 const SPRINT_RADIUS: float = 92.0
 const SHOT_CHARGE_SEC: float = 1.15
 const SHOOT_RADIUS: float = 76.0
@@ -28,11 +28,9 @@ var _shoot_power: float = 0.0
 var _shoot_center: Vector2 = Vector2.ZERO
 var _shoot_radius: float = SHOOT_RADIUS
 var _tex_shoot: Texture2D
-var _tex_shoot_label: Texture2D
 var _snap_timer: float = 0.0  # v55: message timer
 var _sprint_rect: Rect2 = Rect2()
 var _tex_sprint: Texture2D
-var _tex_sprint_label: Texture2D
 
 var _ui: float = 1.0
 var _tex_base: Texture2D
@@ -44,8 +42,6 @@ func _ready() -> void:
 	_tex_knob = _load_png("res://textures/joy_knob.png")
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
 	_tex_shoot = _load_png("res://ui/shoot_button.png")
-	_tex_shoot_label = _load_png("res://ui/shoot_label.png")
-	_tex_sprint_label = _load_png("res://ui/sprint_label.png")
 	_update_layout()
 	get_viewport().size_changed.connect(_update_layout)
 
@@ -65,8 +61,6 @@ func _load_sprint_tex() -> void:
 	# Reload both button textures live (AI Link payloads use this).
 	_tex_sprint = _load_png("res://ui/sprint_button.png")
 	_tex_shoot = _load_png("res://ui/shoot_button.png")
-	_tex_shoot_label = _load_png("res://ui/shoot_label.png")
-	_tex_sprint_label = _load_png("res://ui/sprint_label.png")
 	queue_redraw()
 
 
@@ -86,18 +80,6 @@ func _load_png(path: String) -> Texture2D:
 	if loaded is Texture2D:
 		return loaded
 	return null
-
-
-func _draw_centered_label(tex: Texture2D, center: Vector2, width: float) -> void:
-	if tex == null:
-		return
-	var tex_size := tex.get_size()
-	if tex_size.x <= 0.0:
-		return
-	var scale := width / tex_size.x
-	var draw_size := tex_size * scale
-	draw_texture_rect(tex, Rect2(center - draw_size * 0.5, draw_size), false,
-			Color(1.0, 1.0, 1.0, 0.98))
 
 
 func _take_snapshot() -> void:
@@ -184,43 +166,37 @@ func _draw() -> void:
 	var sp_center: Vector2 = _sprint_rect.get_center()
 	var sp_r: float = SPRINT_RADIUS * _ui
 	var sp_scale: float = 0.90 if _sprint_pressed else 1.0
+	# The PES texture contains its Arabic label, so Android does not need a
+	# separate label image or runtime font shaping.
 	if _tex_sprint != null:
 		var sr2: float = sp_r * sp_scale
 		draw_texture_rect(_tex_sprint,
 				Rect2(sp_center - Vector2(sr2, sr2), Vector2(sr2, sr2) * 2.0),
 				false, Color(1.0, 1.0, 1.0, 0.90 if _sprint_pressed else 0.98))
 	else:
-		draw_circle(sp_center, sp_r * sp_scale, Color(0.35, 0.35, 0.35, 0.96))
+		draw_circle(sp_center, sp_r * sp_scale, Color(0.20, 0.38, 0.22, 0.96))
 		draw_arc(sp_center, sp_r * sp_scale, 0.0, TAU, 64,
-				Color(0.49, 0.49, 0.49, 0.95), 3.0)
-	# Draw the Arabic label exactly once, even when the button texture exists.
-	if _tex_sprint_label != null:
-		_draw_centered_label(_tex_sprint_label, sp_center,
-				minf(128.0 * _ui * sp_scale, sp_r * sp_scale * 1.65))
-	else:
+				Color(0.55, 0.75, 0.50, 0.95), 3.0)
 		draw_string(font, sp_center + Vector2(-sp_r, 8.0), "انطلاق",
 				HORIZONTAL_ALIGNMENT_CENTER, sp_r * 2.0, int(30.0 * _ui),
 				Color(1.0, 1.0, 1.0, 0.98))
 	if _sprint_pressed:
 		draw_arc(sp_center, sp_r * sp_scale + 6.0, 0.0, TAU, 64,
 				Color(1.0, 1.0, 1.0, 0.35), 2.0)
-	# Matching gray Shoot button; its Arabic label is drawn once on top.
+	# PES Shoot button is the smaller upper-right control.
 	var sh_scale: float = 0.94 if _shoot_pressed else 1.0
 	var sh_r: float = _shoot_radius * sh_scale
+	# PES Shoot button: smaller upper-right control with direction markers.
 	if _tex_shoot != null:
 		draw_texture_rect(_tex_shoot,
 				Rect2(_shoot_center - Vector2(sh_r, sh_r),
 						Vector2(sh_r, sh_r) * 2.0),
 				false, Color(1.0, 1.0, 1.0, 0.90 if _shoot_pressed else 0.98))
 	else:
-		draw_circle(_shoot_center, sh_r, Color(0.35, 0.35, 0.35, 0.96))
+		draw_circle(_shoot_center, sh_r, Color(0.20, 0.38, 0.22, 0.96))
 		draw_arc(_shoot_center, sh_r, 0.0, TAU, 64,
-				Color(0.49, 0.49, 0.49, 0.95), 3.0)
-	if _tex_shoot_label != null:
-		_draw_centered_label(_tex_shoot_label, _shoot_center,
-				minf(128.0 * _ui * sh_scale, sh_r * 1.65))
-	else:
-		draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "التسديد",
+				Color(0.55, 0.75, 0.50, 0.95), 3.0)
+		draw_string(font, _shoot_center + Vector2(-sh_r, 10.0), "تسديد",
 				HORIZONTAL_ALIGNMENT_CENTER, sh_r * 2.0, int(26.0 * _ui),
 				Color(1.0, 1.0, 1.0, 1.0))
 	if _shoot_pressed:

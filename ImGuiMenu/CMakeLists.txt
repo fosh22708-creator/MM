@@ -45,7 +45,6 @@ if(ANDROID)
         EGL
         android
         log
-        GLegl
     )
 endif()
 

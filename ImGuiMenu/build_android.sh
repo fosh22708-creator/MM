@@ -42,6 +42,7 @@ for ABI in $ABIS; do
         -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI="$ABI" \
         -DANDROID_PLATFORM="$PLATFORM" \
+        -DANDROID_STL=c++_shared \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_LIBRARY_OUTPUT_DIRECTORY="$(pwd)/$BUILD"
     cmake --build "$BUILD" --config Release -j

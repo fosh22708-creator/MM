@@ -23,8 +23,10 @@ bool UnityEsp::init() {
     if (!g_il2cpp.ready()) { g_il2cpp.appendLog("[E] ESP: il2cpp مو جاهز"); return false; }
     if (!resolveStaticTypes()) return false;
     m_world = resolveWorld();
-    if (m_world) resolveAllStashes();
-    else g_il2cpp.appendLog("[!] ESP: World.Default ما وُجدت بعد - البوكس يشتغل، الاسم/الدم يتعبّأ لاحقاً");
+    if (!m_world) g_il2cpp.appendLog("[!] ESP: World.Default ما وُجدت بعد - البوكس يشتغل، الاسم/الدم يتعبّأ لاحقاً");
+    // ملاحظة v6: لا نحل الـ stashes هنا (خيط خلفي وقت تهيئة اللعبة) — تُحل كسولاً
+    // من buildEspData على خيط الواجهة عندما يستقر العالم.
+    m_readyAtMs = nowMs();
     m_ready = true;
     g_il2cpp.appendLog("[I] ESP init OK (PedViewProvider paths resolved)");
     return true;
@@ -184,13 +186,20 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
     m_lastCount = 0;
     if (!m_ready || !s.enabled) return "";
 
+    // فترة سماح بعد التهيئة: المشهد بعده يتحمّل والكائنات تتبدّل بسرعة —
+    // أي استدعاء il2cpp بهاللحظة خطر كراش. انتظر استقرار اللعبة أولاً.
+    if (nowMs() - m_readyAtMs < 2000) return "";
+
     // تحديث العالم إن تغيّر (دخول خادم جديد...) - كل 120 فريم فقط لتخفيف الحمل
     if (!m_world || (m_frameCounter++ % 120 == 0)) {
         void* curWorld = resolveWorld();
-        if (curWorld && curWorld != m_world) {
-            m_world = curWorld;
-            resolveAllStashes();
-        }
+        if (curWorld && curWorld != m_world) m_world = curWorld;
+    }
+
+    // حل الـ stashes كسولاً على هذا الخيط عندما يتوفر عالم مستقر
+    if (m_world && m_stashWorld != m_world) {
+        m_stashWorld = m_world;
+        resolveAllStashes();
     }
 
     Il2CppObject* camObj = R.invoke(m_camGetMain, nullptr);
@@ -213,26 +222,52 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
     // تحديث قائمة اللاعبين كل 250ms فقط (FindObjectsOfTypeAll ثقيل جداً كل فريم
     // ويسبب ضغط GC/تجميد خصوصاً ببداية تحميل المشهد)
     int64_t now = nowMs();
-    if (m_cachedProviders.empty() || now - m_lastProviderRefreshMs >= 250) {
-        m_cachedProviders = R.findObjectsOfType(m_providerClass);
+    bool haveProviders = R.gchandleAvailable() ? !m_providerHandles.empty() : !m_cachedProviders.empty();
+    if (!haveProviders || now - m_lastProviderRefreshMs >= 250) {
+        std::vector<void*> found = R.findObjectsOfType(m_providerClass);
         m_lastProviderRefreshMs = now;
-        if (!m_world && !m_cachedProviders.empty()) {
-            if (tryWorldFallback(m_cachedProviders[0])) resolveAllStashes();
+        // v6: ثبّت الكائنات بمقابض GC (تبقى حية ومؤشراتها محدّثة دائماً)
+        for (uint32_t h : m_providerHandles) R.unpinObject(h);
+        m_providerHandles.clear();
+        m_cachedProviders.clear();
+        if (R.gchandleAvailable()) {
+            for (void* o : found) {
+                uint32_t h = R.pinObject(o);
+                if (h) m_providerHandles.push_back(h);
+            }
+        } else {
+            m_cachedProviders = found;
+        }
+        if (!m_world) {
+            void* firstProv = R.gchandleAvailable()
+                ? (m_providerHandles.empty() ? nullptr : R.pinnedTarget(m_providerHandles[0]))
+                : (m_cachedProviders.empty() ? nullptr : m_cachedProviders[0]);
+            if (firstProv && tryWorldFallback(firstProv)) {
+                m_stashWorld = m_world;
+                resolveAllStashes();
+            }
         }
     }
-    const std::vector<void*>& providers = m_cachedProviders;
     Il2CppMethod* compGetGO = m_compGetGameObject;
 
     std::string out;
     char line[512];
     int drawn = 0;
 
-    for (void* prov : providers) {
+    size_t provCount = R.gchandleAvailable() ? m_providerHandles.size() : m_cachedProviders.size();
+    for (size_t pi = 0; pi < provCount; pi++) {
+        void* prov = R.gchandleAvailable() ? R.pinnedTarget(m_providerHandles[pi])
+                                           : m_cachedProviders[pi];
+        if (!prov) continue;
+        // حماية: تأكد المؤشر ما زال بروفايدراً صالحاً (GC/مشهد متبدّل)
+        if (!R.isInstanceOf(prov, m_providerClass)) continue;
         if (drawn >= 128) break;
         uintptr_t base = (uintptr_t)prov + m_offSerializedData;
         void* rootTr = R.readPtr((void*)base, m_offRoot);
         if (!rootTr) continue;
+        if (!R.isInstanceOf(rootTr, R.transformClass)) continue;
         void* headTr = R.readPtr((void*)base, m_offHead);
+        if (headTr && !R.isInstanceOf(headTr, R.transformClass)) headTr = nullptr;
 
         // تخطي البروفايدرز غير النشطة (المجمّعة/المخفية)
         if (m_goActiveInHierarchy && compGetGO) {

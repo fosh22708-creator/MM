@@ -9,6 +9,7 @@ Il2cppResolver g_il2cpp;
 
 void Il2cppResolver::appendLog(const std::string& s) {
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "%s", s.c_str());
+    std::lock_guard<std::mutex> lk(m_logMutex);
     if (!m_log.empty()) m_log += "\n";
     m_log += s;
     if (m_log.size() > 8192) m_log.erase(0, m_log.size() - 8192);
@@ -41,6 +42,15 @@ bool Il2cppResolver::init() {
     SYM(m_type_get_object, "il2cpp_type_get_object");
     // il2cpp_value_unbox موجودة بمعظم نسخ Unity؛ إن غابت بنستخدم صندوق يدوي
     m_value_unbox = reinterpret_cast<il2cpp_value_unbox_t>(dlsym(h, "il2cpp_value_unbox"));
+    SYM(m_class_parent, "il2cpp_class_get_parent");
+    SYM(m_class_is_subclass_of, "il2cpp_class_is_subclass_of");
+    // مقابض GC (اختيارية لكن مهمة ضد المؤشرات المعلّقة)
+    m_gchandle_new = reinterpret_cast<il2cpp_gchandle_new_t>(dlsym(h, "il2cpp_gchandle_new"));
+    m_gchandle_get_target = reinterpret_cast<il2cpp_gchandle_get_target_t>(dlsym(h, "il2cpp_gchandle_get_target"));
+    m_gchandle_free = reinterpret_cast<il2cpp_gchandle_free_t>(dlsym(h, "il2cpp_gchandle_free"));
+    appendLog(m_gchandle_new && m_gchandle_get_target
+        ? "[I] GCHandle API متاح (حماية المؤشرات مفعّلة)"
+        : "[!] GCHandle API غير متاح - المؤشرات الخام (خطر كراش أعلى)");
 
     if (!m_domain_get || !m_class_from_name || !m_runtime_invoke) {
         appendLog("[E] دوال il2cpp الأساسية ناقصة - نسخة Unity غريبة؟");
@@ -73,12 +83,15 @@ void Il2cppResolver::ensureThreadAttached() {
 }
 
 Il2CppClass* Il2cppResolver::findClass(const std::string& ns, const std::string& name) {
-    if (!m_ready && !m_domain_get) return nullptr;
+    if (!m_domain_get || !m_get_assemblies || !m_assembly_image || !m_class_from_name) return nullptr;
     const Il2CppDomain* domain = m_domain_get();
+    if (!domain) return nullptr;
     size_t count = 0;
     const Il2CppAssembly** assemblies = m_get_assemblies(domain, &count);
+    if (!assemblies) return nullptr;
     for (size_t i = 0; i < count; i++) {
         const Il2CppImage* img = m_assembly_image(assemblies[i]);
+        if (!img) continue;
         Il2CppClass* k = m_class_from_name(img, ns.c_str(), name.c_str());
         if (k) return k;
     }
@@ -87,15 +100,47 @@ Il2CppClass* Il2cppResolver::findClass(const std::string& ns, const std::string&
 
 Il2CppClass* Il2cppResolver::findClassAnyImage(const std::string& name) {
     // جرّب namespace فاضي أولاً بكل الـ assemblies، وبعدها كلاس جاهز من GameConfig
+    if (!m_domain_get || !m_get_assemblies || !m_assembly_image || !m_class_from_name) return nullptr;
     const Il2CppDomain* domain = m_domain_get();
+    if (!domain) return nullptr;
     size_t count = 0;
     const Il2CppAssembly** assemblies = m_get_assemblies(domain, &count);
+    if (!assemblies) return nullptr;
     for (size_t i = 0; i < count; i++) {
         const Il2CppImage* img = m_assembly_image(assemblies[i]);
+        if (!img) continue;
         Il2CppClass* k = m_class_from_name(img, "", name.c_str());
         if (k) return k;
     }
     return nullptr;
+}
+
+uint32_t Il2cppResolver::pinObject(void* obj) {
+    if (!obj || !m_gchandle_new) return 0;
+    return m_gchandle_new(obj, false);
+}
+
+void* Il2cppResolver::pinnedTarget(uint32_t handle) {
+    if (!handle || !m_gchandle_get_target) return nullptr;
+    return m_gchandle_get_target(handle);
+}
+
+void Il2cppResolver::unpinObject(uint32_t handle) {
+    if (!handle || !m_gchandle_free) return;
+    m_gchandle_free(handle);
+}
+
+bool Il2cppResolver::isInstanceOf(void* obj, Il2CppClass* klass) const {
+    if (!obj || !klass) return false;
+    Il2CppClass* oc = objectClass(obj);
+    if (!oc) return false;
+    if (oc == klass) return true;
+    if (m_class_is_subclass_of) return m_class_is_subclass_of(oc, klass, true);
+    for (Il2CppClass* k = oc; k; k = m_class_parent ? m_class_parent(k) : nullptr) {
+        if (k == klass) return true;
+        if (!m_class_parent) break;
+    }
+    return false;
 }
 
 size_t Il2cppResolver::fieldOffset(Il2CppClass* klass, const std::string& fieldName) {

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <string>
 #include <vector>
+#include <mutex>
 
 struct Il2CppDomain;
 struct Il2CppThread;
@@ -43,14 +44,27 @@ typedef Il2CppObject* (*il2cpp_type_get_object_t)(const Il2CppType*);
 typedef void* (*il2cpp_value_unbox_t)(Il2CppObject*);
 typedef bool (*il2cpp_class_is_subclass_of_t)(Il2CppClass*, Il2CppClass*, bool);
 typedef Il2CppClass* (*il2cpp_class_get_parent_t)(Il2CppClass*);
+typedef uint32_t (*il2cpp_gchandle_new_t)(void*, bool);
+typedef void* (*il2cpp_gchandle_get_target_t)(uint32_t);
+typedef void (*il2cpp_gchandle_free_t)(uint32_t);
 
 class Il2cppResolver {
 public:
     bool init();                       // dlsym من libil2cpp.so + attach
     void ensureThreadAttached();       // لخيوط جديدة (UI thread) قبل أي استدعاء il2cpp
     bool ready() const { return m_ready; }
-    const std::string& log() const { return m_log; }
+    std::string log() const { std::lock_guard<std::mutex> lk(m_logMutex); return m_log; }
     void appendLog(const std::string& s);
+
+    // تثبيت GC: المقبض يبقي الكائن حياً و get_target يعطي المؤشر الحالي
+    // حتى بعد تنقّل GC — يحمي من المؤشرات المعلّقة بعد تبدّل المشاهد
+    bool gchandleAvailable() const { return m_gchandle_new && m_gchandle_get_target; }
+    uint32_t pinObject(void* obj);
+    void* pinnedTarget(uint32_t handle);
+    void unpinObject(uint32_t handle);
+
+    // هل كائن من هذا الكلاس أو أحد أبنائه؟ (فحص سلامة قبل قراءة الحقول)
+    bool isInstanceOf(void* obj, Il2CppClass* klass) const;
 
     Il2CppClass* findClass(const std::string& ns, const std::string& name);
     Il2CppClass* findClassAnyImage(const std::string& name); // أي assembly
@@ -108,6 +122,11 @@ private:
     bool m_lastInvokeException = false;
     il2cpp_value_unbox_t m_value_unbox = nullptr;
     il2cpp_class_get_parent_t m_class_parent = nullptr;
+    il2cpp_class_is_subclass_of_t m_class_is_subclass_of = nullptr;
+    il2cpp_gchandle_new_t m_gchandle_new = nullptr;
+    il2cpp_gchandle_get_target_t m_gchandle_get_target = nullptr;
+    il2cpp_gchandle_free_t m_gchandle_free = nullptr;
+    mutable std::mutex m_logMutex;
 };
 
 extern Il2cppResolver g_il2cpp;

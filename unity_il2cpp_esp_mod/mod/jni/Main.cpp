@@ -30,8 +30,12 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     if (!g_started) {
         g_started = true;
         pthread_t t;
-        pthread_create(&t, nullptr, initThread, nullptr);
-        pthread_detach(t);
+        if (pthread_create(&t, nullptr, initThread, nullptr) == 0) {
+            pthread_detach(t);
+        } else {
+            g_started = false;
+            g_il2cpp.appendLog("[E] فشل إنشاء خيط التهيئة");
+        }
     }
     return JNI_VERSION_1_6;
 }

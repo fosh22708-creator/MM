@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <ctime>
 #include "Il2cppResolver.h"
 #include "UnityEsp.h"
 
@@ -8,10 +9,10 @@ static volatile bool g_started = false;
 static volatile bool g_ready = false;
 
 static void* initThread(void*) {
+    // v9: الخيط الخلفي يفعل شيئين آمنين فقط: (١) انتظار تحميل اللعبة
+    // لـlibil2cpp عبر dlopen NOLOAD، (٢) حل الرموز بـ dlsym. لا ينادي أي
+    // دالة il2cpp أبداً — التهيئة الفعلية على الخيط الرئيسي (انظر isReady).
     g_il2cpp.stage("S1 initThread started");
-    // v8 - المرحلة الآمنة: نفحص التحميل بـ dlopen NOLOAD فقط (لا ننادي أي
-    // دالة il2cpp) حتى تحمّل اللعبة المكتبة بنفسها. اللوج أثبت أن استدعاء
-    // il2cpp_domain_get فور ظهور المكتبة يكرش (سباق مع تهيئة Unity الداخلية).
     bool loaded = false;
     for (int i = 0; i < 480 && !loaded; i++) {  // حتى ~2 دقيقة
         loaded = g_il2cpp.libraryLoaded();
@@ -22,33 +23,40 @@ static void* initThread(void*) {
         g_il2cpp.appendLog("[E] libil2cpp.so ما ظهرت أبداً");
         return nullptr;
     }
-    g_il2cpp.stage("S1b libil2cpp loaded by game - settling 3s (no il2cpp calls)");
-    usleep(3000 * 1000); // فترة استقرار كاملة: دع UnityMain يكمل il2cpp_init
-
-    // الآن فقط نلمس il2cpp API (مع إعادة محاولة إن لم يستقر بعد)
-    for (int i = 0; i < 120; i++) {
-        g_il2cpp.ensureThreadAttached();
-        if (g_il2cpp.init()) {
-            g_il2cpp.stage("S2 il2cpp init OK - settling 1.5s");
-            usleep(1500 * 1000);
-            // الكاميرا/المشهد قد ما يكون جاهز بأول محاولة - أعد المحاولة بهدوء
-            for (int k = 0; k < 30 && !g_ready; k++) {
-                if (g_esp.init()) { g_ready = true; break; }
-                usleep(1000 * 1000);
-            }
-            if (!g_ready) g_il2cpp.appendLog("[E] ESP init فشل بعد محاولات - شوف اللوج");
-            else g_il2cpp.stage("S3 ESP READY");
-            break;
-        }
-        usleep(500 * 1000);
+    g_il2cpp.stage("S1b libil2cpp loaded by game - settling 3s");
+    usleep(3000 * 1000); // دع UnityMain يكمل il2cpp_init بهدوء
+    if (g_il2cpp.resolveSymbols()) {
+        g_il2cpp.stage("S2 symbols resolved (bg thread, zero il2cpp calls)");
+    } else {
+        g_il2cpp.stage("S2 FAIL symbols unresolved");
     }
-    g_il2cpp.stage("S4 initThread exiting");
+    g_il2cpp.stage("S4 initThread exiting - il2cpp init deferred to main thread");
     return nullptr;
+}
+
+static int64_t mainNowMs() {
+    struct timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// v9: التهيئة الكاملة على الخيط الحالي (الرئيسي/واجهة المستخدم — خيط اللعبة نفسه)
+static void tryInitOnThisThread() {
+    if (g_ready) return;
+    static int64_t lastTryMs = 0;
+    int64_t t = mainNowMs();
+    if (t - lastTryMs < 500) return; // محاولة كل نصف ثانية كحد أقصى
+    lastTryMs = t;
+    g_il2cpp.ensureThreadAttached(); // يكمل init() عند أول استدعاء من هذا الخيط
+    if (g_il2cpp.ready() && g_esp.init()) {
+        g_ready = true;
+        g_il2cpp.stage("S3 ESP READY (init on main thread)");
+    }
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     (void)vm;
-    g_il2cpp.stage("S0 JNI_OnLoad entered");
+    g_il2cpp.stage("S0 JNI_OnLoad entered v9");
     if (!g_started) {
         g_started = true;
         pthread_t t;
@@ -64,6 +72,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_modmenu_ModLoader_isReady(JNIEnv*, jclass) {
+    // يُستدعى من خيط الواجهة كل فريم تقريباً — هنا تتم التهيئة الآمنة
+    tryInitOnThisThread();
     return g_ready ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -80,8 +90,8 @@ Java_com_modmenu_ModLoader_getLog(JNIEnv* env, jclass) {
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_modmenu_ModLoader_getEspData(JNIEnv* env, jclass, jint viewW, jint viewH) {
+    tryInitOnThisThread();
     if (!g_ready) return env->NewStringUTF("");
-    g_il2cpp.ensureThreadAttached();
     std::string data = g_esp.buildEspData(g_espSettings, viewW, viewH);
     return env->NewStringUTF(data.c_str());
 }

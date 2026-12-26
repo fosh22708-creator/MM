@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include <atomic>
 
 struct Il2CppDomain;
 struct Il2CppThread;
@@ -50,7 +51,8 @@ typedef void (*il2cpp_gchandle_free_t)(uint32_t);
 
 class Il2cppResolver {
 public:
-    bool init();                       // dlsym من libil2cpp.so + attach
+    bool init();                       // domain/attach/classes — يُستدعى من الخيط الرئيسي فقط (v9)
+    bool resolveSymbols();             // dlopen+dlsym فقط (آمن من أي خيط) — من الخيط الخلفي
     bool libraryLoaded();              // هل حمّلت اللعبة libil2cpp بعد؟ (dlopen NOLOAD — آمن دائماً)
     void ensureThreadAttached();       // لخيوط جديدة (UI thread) قبل أي استدعاء il2cpp
     bool ready() const { return m_ready; }
@@ -129,6 +131,7 @@ private:
     il2cpp_gchandle_get_target_t m_gchandle_get_target = nullptr;
     il2cpp_gchandle_free_t m_gchandle_free = nullptr;
     mutable std::mutex m_logMutex;
+    std::atomic<bool> m_symbolsReady{false};
 };
 
 extern Il2cppResolver g_il2cpp;

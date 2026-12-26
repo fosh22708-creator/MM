@@ -19,8 +19,11 @@ void Il2cppResolver::appendLog(const std::string& s) {
 
 void Il2cppResolver::stage(const char* s) {
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "[STAGE] %s", s);
+    // كل تشغيل جديد (S0) يصفّر الملف حتى يحتوي آخر محاولة فقط
+    int flags = (s[0] == 'S' && s[1] == '0') ? (O_WRONLY | O_CREAT | O_TRUNC)
+                                            : (O_WRONLY | O_CREAT | O_APPEND);
     int fd = open("/sdcard/Android/data/com.Chillgaming.oneState/files/UnityEspMod.log",
-                  O_WRONLY | O_CREAT | O_APPEND, 0644);
+                  flags, 0644);
     if (fd < 0) return;
     std::string line = s;
     line += "\n";
@@ -43,9 +46,9 @@ bool Il2cppResolver::libraryLoaded() {
     return true;
 }
 
-bool Il2cppResolver::init() {
-    // v7: NOLOAD فقط — لا نحمّل libil2cpp بأنفسنا أبداً (تحميل مبكّر قد يكسر
-    // تهيئة Unity). ننتظر اللعبة تحمّله بنفسها ثم نتصل به.
+bool Il2cppResolver::resolveSymbols() {
+    if (m_symbolsReady) return true;
+    // v9: حل الرموز فقط (dlopen NOLOAD + dlsym) — آمن من أي خيط، بلا أي استدعاء il2cpp
     void* h = dlopen("libil2cpp.so", RTLD_NOLOAD | RTLD_LAZY);
     if (!h) {
         static bool loggedWait = false;
@@ -87,6 +90,15 @@ bool Il2cppResolver::init() {
         return false;
     }
     stage("I2 core symbols OK");
+    m_symbolsReady = true;
+    return true;
+}
+
+bool Il2cppResolver::init() {
+    // v9: تُستدعى من الخيط الرئيسي (خيط اللعبة) فقط — أول استدعاء il2cpp
+    // فعلي (domain_get) من الخيط الخلفي كان يكرش، فعزلناه هنا نهائياً.
+    if (m_ready) return true;
+    if (!m_symbolsReady) return false; // الرموز تُحل من الخيط الخلفي فقط
 
     const Il2CppDomain* domain = m_domain_get();
     if (!domain) { stage("I3 FAIL domain null"); return false; }
@@ -126,6 +138,11 @@ bool Il2cppResolver::init() {
 }
 
 void Il2cppResolver::ensureThreadAttached() {
+    // v9: أول استدعاء من الخيط الرئيسي يكمل التهيئة (domain/attach/classes)
+    if (!m_ready) {
+        init();
+        if (!m_ready) return;
+    }
     if (!m_domain_get || !m_thread_attach) return;
     if (m_thread_current && m_thread_current()) return;
     const Il2CppDomain* domain = m_domain_get();

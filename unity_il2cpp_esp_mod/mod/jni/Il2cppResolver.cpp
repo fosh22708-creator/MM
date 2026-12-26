@@ -35,6 +35,14 @@ void Il2cppResolver::stage(const char* s) {
     if (!member) appendLog(std::string("[E] dlsym failed: ") + funcname); \
 } while (0)
 
+bool Il2cppResolver::libraryLoaded() {
+    // فحص آمن ١٠٠٪: dlopen بـ NOLOAD ما يحمّل شي وما ينادي أي كود il2cpp
+    void* h = dlopen("libil2cpp.so", RTLD_NOLOAD | RTLD_LAZY);
+    if (!h) return false;
+    dlclose(h);
+    return true;
+}
+
 bool Il2cppResolver::init() {
     // v7: NOLOAD فقط — لا نحمّل libil2cpp بأنفسنا أبداً (تحميل مبكّر قد يكسر
     // تهيئة Unity). ننتظر اللعبة تحمّله بنفسها ثم نتصل به.
@@ -86,6 +94,22 @@ bool Il2cppResolver::init() {
     if (m_thread_attach) m_thread = m_thread_attach(domain);
     stage("I4 thread attached");
     appendLog("[I] il2cpp متصل بنجاح");
+
+    // v8: تأكد أن il2cpp أنهى تهيئته فعلاً قبل لمس أي شيء آخر —
+    // إن كانت الـ assemblies غير ثابتة بعد، أعد المحاولة من الخارج
+    if (m_get_assemblies) {
+        size_t c1 = 0, c2 = 0;
+        const Il2CppAssembly** a1 = m_get_assemblies(domain, &c1);
+        usleep(300 * 1000);
+        const Il2CppAssembly** a2 = m_get_assemblies(domain, &c2);
+        char buf[128];
+        snprintf(buf, sizeof(buf), "I4b assemblies c1=%zu c2=%zu", c1, c2);
+        stage(buf);
+        if (!a1 || !a2 || c1 == 0 || c1 != c2) {
+            stage("I4b FAIL assemblies not stable yet - retry");
+            return false;
+        }
+    }
 
     unityObjectClass = findClass("UnityEngine", "Object");
     componentClass   = findClass("UnityEngine", "Component");

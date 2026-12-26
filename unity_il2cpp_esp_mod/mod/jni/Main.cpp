@@ -9,12 +9,28 @@ static volatile bool g_ready = false;
 
 static void* initThread(void*) {
     g_il2cpp.stage("S1 initThread started");
-    // انتظر تحميل libil2cpp.so من اللعبة (NOLOAD فقط - داخل init)
-    for (int i = 0; i < 600; i++) {   // حتى ~5 دقائق كحد أقصى
+    // v8 - المرحلة الآمنة: نفحص التحميل بـ dlopen NOLOAD فقط (لا ننادي أي
+    // دالة il2cpp) حتى تحمّل اللعبة المكتبة بنفسها. اللوج أثبت أن استدعاء
+    // il2cpp_domain_get فور ظهور المكتبة يكرش (سباق مع تهيئة Unity الداخلية).
+    bool loaded = false;
+    for (int i = 0; i < 480 && !loaded; i++) {  // حتى ~2 دقيقة
+        loaded = g_il2cpp.libraryLoaded();
+        if (!loaded) usleep(250 * 1000);
+    }
+    if (!loaded) {
+        g_il2cpp.stage("S1b FAIL libil2cpp never appeared");
+        g_il2cpp.appendLog("[E] libil2cpp.so ما ظهرت أبداً");
+        return nullptr;
+    }
+    g_il2cpp.stage("S1b libil2cpp loaded by game - settling 3s (no il2cpp calls)");
+    usleep(3000 * 1000); // فترة استقرار كاملة: دع UnityMain يكمل il2cpp_init
+
+    // الآن فقط نلمس il2cpp API (مع إعادة محاولة إن لم يستقر بعد)
+    for (int i = 0; i < 120; i++) {
         g_il2cpp.ensureThreadAttached();
         if (g_il2cpp.init()) {
             g_il2cpp.stage("S2 il2cpp init OK - settling 1.5s");
-            usleep(1500 * 1000); // فترة استقرار: دع Unity يكمل تهيئته بالكامل
+            usleep(1500 * 1000);
             // الكاميرا/المشهد قد ما يكون جاهز بأول محاولة - أعد المحاولة بهدوء
             for (int k = 0; k < 30 && !g_ready; k++) {
                 if (g_esp.init()) { g_ready = true; break; }

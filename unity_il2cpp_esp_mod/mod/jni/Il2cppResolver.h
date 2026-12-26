@@ -51,6 +51,7 @@ typedef void (*il2cpp_gchandle_free_t)(uint32_t);
 class Il2cppResolver {
 public:
     bool init();                       // dlsym من libil2cpp.so + attach
+    bool libraryLoaded();              // هل حمّلت اللعبة libil2cpp بعد؟ (dlopen NOLOAD — آمن دائماً)
     void ensureThreadAttached();       // لخيوط جديدة (UI thread) قبل أي استدعاء il2cpp
     bool ready() const { return m_ready; }
     std::string log() const { std::lock_guard<std::mutex> lk(m_logMutex); return m_log; }

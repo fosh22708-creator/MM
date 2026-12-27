@@ -1,11 +1,13 @@
 package com.modmenu;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
@@ -13,12 +15,11 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 
 /**
@@ -147,8 +148,8 @@ public class ModMenu extends FrameLayout {
         wrap.setLayoutParams(wrapLp);
 
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        int panelW = Math.min(dp(540), (int) (dm.widthPixels * 0.68f));
-        int panelH = Math.min(dp(300), (int) (dm.heightPixels * 0.74f));
+        int panelW = Math.min(dp(520), (int) (dm.widthPixels * 0.66f));
+        int panelH = Math.min(dp(292), (int) (dm.heightPixels * 0.72f));
 
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -178,8 +179,8 @@ public class ModMenu extends FrameLayout {
         // الشريط الجانبي: تبويب ESP الوحيد (مختار دائماً)
         LinearLayout sidebar = new LinearLayout(context);
         sidebar.setOrientation(LinearLayout.VERTICAL);
-        sidebar.setPadding(dp(12), dp(12), dp(12), dp(14));
-        sidebar.setLayoutParams(new LinearLayout.LayoutParams(dp(104), ViewGroup.LayoutParams.MATCH_PARENT));
+        sidebar.setPadding(dp(10), dp(12), dp(10), dp(14));
+        sidebar.setLayoutParams(new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView espTab = new TextView(context);
         espTab.setText("ESP");
@@ -188,7 +189,7 @@ public class ModMenu extends FrameLayout {
         espTab.setTypeface(Typeface.DEFAULT_BOLD);
         espTab.setGravity(Gravity.CENTER);
         espTab.setBackground(pill(TEAL));
-        espTab.setPadding(dp(18), dp(6), dp(18), dp(6));
+        espTab.setPadding(dp(12), dp(5), dp(12), dp(5));
         LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tabLp.gravity = Gravity.START;
@@ -333,7 +334,7 @@ public class ModMenu extends FrameLayout {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(tv);
 
-        Switch sw = makeSwitch(context, initial, cb);
+        ToggleView sw = new ToggleView(context, initial, cb);
         row.addView(sw);
 
         col.addView(row);
@@ -341,40 +342,101 @@ public class ModMenu extends FrameLayout {
         parent.addView(col);
     }
 
-    private Switch makeSwitch(Context context, boolean initial, final BoolCb cb) {
-        Switch sw = new Switch(context);
-        sw.setShowText(false);
-        StateListDrawable track = new StateListDrawable();
-        track.addState(new int[]{android.R.attr.state_checked}, pillDrawable(TEAL));
-        track.addState(new int[]{}, pillDrawable(TRACK_OFF));
-        sw.setTrackDrawable(track);
+    /**
+     * سويتش مخصص بحجم دقيق مناسب (44x24dp) — مثل قوائم المود الاحترافية:
+     * مسار دائري يتلوّن من رمادي إلى teal، ومقبض أبيض ينزلق بحركة ناعمة.
+     */
+    private class ToggleView extends View {
+        private boolean checked;
+        private float progress;
+        private final BoolCb cb;
+        private ValueAnimator anim;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        GradientDrawable thumb = new GradientDrawable();
-        thumb.setShape(GradientDrawable.OVAL);
-        thumb.setColor(Color.WHITE);
-        thumb.setStroke(Math.max(1, dp(1)), Color.argb(90, 0, 0, 0));
-        thumb.setSize(dp(23), dp(23));
-        sw.setThumbDrawable(thumb);
+        ToggleView(Context context, boolean initial, BoolCb cb) {
+            super(context);
+            this.checked = initial;
+            this.cb = cb;
+            this.progress = initial ? 1f : 0f;
+            setClickable(true);
+        }
 
-        sw.setMinWidth(dp(46));
-        sw.setMinHeight(dp(27));
-        sw.setPadding(0, 0, 0, 0);
-        sw.setBackground(null);
-        sw.setChecked(initial);
-        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton b, boolean c) { cb.onChanged(c); }
-        });
-        return sw;
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            setMeasuredDimension(dp(44), dp(24));
+        }
+
+        private void setCheckedInternal(boolean v, boolean animate) {
+            checked = v;
+            if (anim != null) anim.cancel();
+            if (animate) {
+                anim = ValueAnimator.ofFloat(progress, v ? 1f : 0f);
+                anim.setDuration(180);
+                anim.setInterpolator(new DecelerateInterpolator());
+                anim.addUpdateListener(a -> {
+                    progress = (Float) a.getAnimatedValue();
+                    invalidate();
+                });
+                anim.start();
+            } else {
+                progress = v ? 1f : 0f;
+                invalidate();
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                boolean now = !checked;
+                setCheckedInternal(now, true);
+                if (cb != null) cb.onChanged(now);
+                performClick();
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean performClick() {
+            super.performClick();
+            return true;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(), h = getHeight();
+            float radius = h / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShadowLayer(0, 0, 0, Color.TRANSPARENT);
+            paint.setColor(lerpColor(TRACK_OFF, TEAL, progress));
+            canvas.drawRoundRect(0, 0, w, h, radius, radius, paint);
+
+            float pad = dp(2.5f);
+            float knobR = (h - 2 * pad) / 2f;
+            float cx = pad + knobR + progress * (w - 2 * pad - 2 * knobR);
+            paint.setColor(Color.WHITE);
+            paint.setShadowLayer(dp(3), 0, dp(1), Color.argb(90, 0, 0, 0));
+            canvas.drawCircle(cx, h / 2f, knobR, paint);
+            paint.clearShadowLayer();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1, dp(1)));
+            paint.setColor(Color.argb(70, 0, 0, 0));
+            canvas.drawCircle(cx, h / 2f, knobR, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
     }
 
-    private GradientDrawable pillDrawable(int color) {
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(dp(20));
-        g.setColor(color);
-        g.setSize(dp(46), dp(27));
-        return g;
+    private static int lerpColor(int c1, int c2, float t) {
+        int r = (int) (Color.red(c1) + t * (Color.red(c2) - Color.red(c1)));
+        int g = (int) (Color.green(c1) + t * (Color.green(c2) - Color.green(c1)));
+        int b = (int) (Color.blue(c1) + t * (Color.blue(c2) - Color.blue(c1)));
+        int a = (int) (Color.alpha(c1) + t * (Color.alpha(c2) - Color.alpha(c1)));
+        return Color.argb(a, r, g, b);
     }
 
     private GradientDrawable pill(int color) {

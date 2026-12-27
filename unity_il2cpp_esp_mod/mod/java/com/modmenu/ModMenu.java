@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
@@ -38,7 +39,6 @@ public class ModMenu extends FrameLayout {
     private static final int TRACK_OFF = Color.argb(140, 110, 125, 125);
 
     private FrameLayout panelWrap;
-    private TextView logView;
     private TextView statusView;
     private View statusDot;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -50,11 +50,9 @@ public class ModMenu extends FrameLayout {
         public void run() {
             boolean ready = false;
             int players = 0;
-            String log = null;
             try {
                 ready = ModLoader.isReady();
                 if (ready) players = ModLoader.getPlayerCount();
-                log = ModLoader.getLog();
             } catch (Throwable ignored) {
             }
             if (statusView != null) {
@@ -62,9 +60,6 @@ public class ModMenu extends FrameLayout {
                 statusView.setTextColor(ready ? TEAL : AMBER);
             }
             if (statusDot != null) statusDot.setBackground(dotDrawable(ready ? TEAL : AMBER));
-            if (logView != null) {
-                logView.setText(log == null || log.isEmpty() ? "(no log yet)" : log);
-            }
             handler.postDelayed(this, 1000);
         }
     };
@@ -94,15 +89,49 @@ public class ModMenu extends FrameLayout {
         panelWrap.setVisibility(View.GONE);
         addView(panelWrap);
 
-        modBtn.setOnClickListener(new OnClickListener() {
+        // زر MOD قابل للسحب بأي مكان: اسحب فيتحرك، وانقر دون سحب فيفتح/يغلق القائمة
+        modBtn.setOnTouchListener(new OnTouchListener() {
+            private float downX, downY;
+            private int startLeft, startTop;
+            private boolean dragged;
+
             @Override
-            public void onClick(View v) {
-                if (panelWrap.getVisibility() == View.VISIBLE) {
-                    panelWrap.setVisibility(View.GONE);
-                    stopLog();
-                } else {
-                    panelWrap.setVisibility(View.VISIBLE);
-                    startLog();
+            public boolean onTouch(View v, MotionEvent ev) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = ev.getRawX();
+                        downY = ev.getRawY();
+                        startLeft = lp.leftMargin;
+                        startTop = lp.topMargin;
+                        dragged = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = ev.getRawX() - downX;
+                        float dy = ev.getRawY() - downY;
+                        if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) dragged = true;
+                        if (dragged) {
+                            ViewGroup parent = (ViewGroup) v.getParent();
+                            int maxLeft = Math.max(0, parent.getWidth() - v.getWidth());
+                            int maxTop = Math.max(0, parent.getHeight() - v.getHeight());
+                            lp.leftMargin = Math.max(0, Math.min(startLeft + (int) dx, maxLeft));
+                            lp.topMargin = Math.max(0, Math.min(startTop + (int) dy, maxTop));
+                            v.setLayoutParams(lp);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!dragged) {
+                            if (panelWrap.getVisibility() == View.VISIBLE) {
+                                panelWrap.setVisibility(View.GONE);
+                                stopLog();
+                            } else {
+                                panelWrap.setVisibility(View.VISIBLE);
+                                startLog();
+                            }
+                        }
+                        return true;
+                    default:
+                        return false;
                 }
             }
         });
@@ -118,8 +147,8 @@ public class ModMenu extends FrameLayout {
         wrap.setLayoutParams(wrapLp);
 
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        int panelW = Math.min(dp(640), (int) (dm.widthPixels * 0.92f));
-        int panelH = Math.min(dp(330), (int) (dm.heightPixels * 0.78f));
+        int panelW = Math.min(dp(540), (int) (dm.widthPixels * 0.68f));
+        int panelH = Math.min(dp(300), (int) (dm.heightPixels * 0.74f));
 
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -133,10 +162,9 @@ public class ModMenu extends FrameLayout {
         TextView title = new TextView(context);
         title.setText("OneState ESP  |  v9");
         title.setTextColor(TEXT_WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(11), 0, dp(9));
+        title.setPadding(0, dp(8), 0, dp(7));
         panel.addView(title, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         panel.addView(hDivider());
@@ -150,18 +178,22 @@ public class ModMenu extends FrameLayout {
         // الشريط الجانبي: تبويب ESP الوحيد (مختار دائماً)
         LinearLayout sidebar = new LinearLayout(context);
         sidebar.setOrientation(LinearLayout.VERTICAL);
-        sidebar.setGravity(Gravity.CENTER_HORIZONTAL);
-        sidebar.setPadding(dp(12), dp(14), dp(12), dp(14));
-        sidebar.setLayoutParams(new LinearLayout.LayoutParams(dp(132), ViewGroup.LayoutParams.MATCH_PARENT));
+        sidebar.setPadding(dp(12), dp(12), dp(12), dp(14));
+        sidebar.setLayoutParams(new LinearLayout.LayoutParams(dp(104), ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView espTab = new TextView(context);
         espTab.setText("ESP");
         espTab.setTextColor(TEAL_DARK_TEXT);
-        espTab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        espTab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         espTab.setTypeface(Typeface.DEFAULT_BOLD);
         espTab.setGravity(Gravity.CENTER);
         espTab.setBackground(pill(TEAL));
-        espTab.setPadding(dp(22), dp(8), dp(22), dp(8));
+        espTab.setPadding(dp(18), dp(6), dp(18), dp(6));
+        LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tabLp.gravity = Gravity.START;
+        tabLp.setMargins(dp(2), 0, 0, 0);
+        espTab.setLayoutParams(tabLp);
         sidebar.addView(espTab);
         body.addView(sidebar);
 
@@ -278,38 +310,6 @@ public class ModMenu extends FrameLayout {
         content.addView(distLabel);
         content.addView(seek);
 
-        // قسم اللوج
-        View logDiv = hDivider();
-        LinearLayout.LayoutParams ldLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-        ldLp.topMargin = dp(12);
-        logDiv.setLayoutParams(ldLp);
-        content.addView(logDiv);
-
-        TextView logTitle = new TextView(context);
-        logTitle.setText("LOG");
-        logTitle.setTextColor(TEAL);
-        logTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        logTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        logTitle.setLetterSpacing(0.15f);
-        LinearLayout.LayoutParams ltLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ltLp.topMargin = dp(10);
-        logTitle.setLayoutParams(ltLp);
-        content.addView(logTitle);
-
-        ScrollView logScroll = new ScrollView(context);
-        LinearLayout.LayoutParams lsLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(84));
-        lsLp.topMargin = dp(6);
-        logScroll.setLayoutParams(lsLp);
-        logView = new TextView(context);
-        logView.setTextColor(TEXT_DIM);
-        logView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        logView.setTypeface(Typeface.MONOSPACE);
-        logView.setText("(no log yet)");
-        logScroll.addView(logView);
-        content.addView(logScroll);
     }
 
     // ---------- عناصر قابلة لإعادة الاستخدام ----------
@@ -323,12 +323,12 @@ public class ModMenu extends FrameLayout {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(7), 0, dp(7));
+        row.setPadding(0, dp(5), 0, dp(5));
 
         TextView tv = new TextView(context);
         tv.setText(label);
         tv.setTextColor(TEXT_WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         tv.setLayoutParams(new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(tv);
@@ -353,11 +353,11 @@ public class ModMenu extends FrameLayout {
         thumb.setShape(GradientDrawable.OVAL);
         thumb.setColor(Color.WHITE);
         thumb.setStroke(Math.max(1, dp(1)), Color.argb(90, 0, 0, 0));
-        thumb.setSize(dp(26), dp(26));
+        thumb.setSize(dp(23), dp(23));
         sw.setThumbDrawable(thumb);
 
-        sw.setMinWidth(dp(52));
-        sw.setMinHeight(dp(32));
+        sw.setMinWidth(dp(46));
+        sw.setMinHeight(dp(27));
         sw.setPadding(0, 0, 0, 0);
         sw.setBackground(null);
         sw.setChecked(initial);
@@ -371,9 +371,9 @@ public class ModMenu extends FrameLayout {
     private GradientDrawable pillDrawable(int color) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(dp(30));
+        g.setCornerRadius(dp(20));
         g.setColor(color);
-        g.setSize(dp(52), dp(32));
+        g.setSize(dp(46), dp(27));
         return g;
     }
 

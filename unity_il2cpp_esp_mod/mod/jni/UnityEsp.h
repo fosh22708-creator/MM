@@ -68,6 +68,8 @@ private:
     Il2CppMethod* m_compGetGameObject = nullptr;
     std::vector<void*> m_cachedProviders;      // وضع احتياطي إن غابت GCHandle API
     std::vector<uint32_t> m_providerHandles;   // مقابض GC (الوضع الأساسي الآمن)
+    std::vector<uint32_t> m_rootHandles;       // مقابض Transform الجذر (موازية للبروفايدرز)
+    std::vector<uint32_t> m_headHandles;       // مقابض Transform الرأس (موازية للبروفايدرز)
     int64_t m_lastProviderRefreshMs = 0;
     int64_t m_readyAtMs = 0;                   // وقت نجاح init (فترة سماح بعدها)
     void* m_stashWorld = nullptr;              // العالم الذي حُلّت له الـ stashes

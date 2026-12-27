@@ -238,12 +238,24 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
         m_lastProviderRefreshMs = now;
         // v6: ثبّت الكائنات بمقابض GC (تبقى حية ومؤشراتها محدّثة دائماً)
         for (uint32_t h : m_providerHandles) R.unpinObject(h);
+        for (uint32_t h : m_rootHandles) R.unpinObject(h);
+        for (uint32_t h : m_headHandles) R.unpinObject(h);
         m_providerHandles.clear();
+        m_rootHandles.clear();
+        m_headHandles.clear();
         m_cachedProviders.clear();
         if (R.gchandleAvailable()) {
             for (void* o : found) {
                 uint32_t h = R.pinObject(o);
-                if (h) m_providerHandles.push_back(h);
+                if (!h) continue;
+                // v10: ثبّت الـ Transforms أيضاً — تُقرأ الآن والكائنات طازجة،
+                // وتبقى حية ومؤشراتها محدّثة حتى بعد تبدّل/تفريغ المشهد
+                uintptr_t base = (uintptr_t)o + m_offSerializedData;
+                void* rootPtr = R.readPtr((void*)base, m_offRoot);
+                void* headPtr = R.readPtr((void*)base, m_offHead);
+                m_providerHandles.push_back(h);
+                m_rootHandles.push_back(rootPtr ? R.pinObject(rootPtr) : 0);
+                m_headHandles.push_back(headPtr ? R.pinObject(headPtr) : 0);
             }
         } else {
             m_cachedProviders = found;
@@ -272,21 +284,34 @@ std::string UnityEsp::buildEspData(const EspSettings& s, int viewW, int viewH) {
         // حماية: تأكد المؤشر ما زال بروفايدراً صالحاً (GC/مشهد متبدّل)
         if (!R.isInstanceOf(prov, m_providerClass)) continue;
         if (drawn >= 128) break;
-        uintptr_t base = (uintptr_t)prov + m_offSerializedData;
-        void* rootTr = R.readPtr((void*)base, m_offRoot);
-        if (!rootTr) continue;
-        if (!R.isInstanceOf(rootTr, R.transformClass)) continue;
-        void* headTr = R.readPtr((void*)base, m_offHead);
-        if (headTr && !R.isInstanceOf(headTr, R.transformClass)) headTr = nullptr;
 
-        // تخطي البروفايدرز غير النشطة (المجمّعة/المخفية)
+        // v10: فحص النشاط أولاً — البروفايدرز المدمّرة (تبدّل المشهد) تُتخطى
+        // قبل لمس أي Transform، فاستدعاءاتها على كائنات ميتة خطرة
         if (m_goActiveInHierarchy && compGetGO) {
             Il2CppObject* go = R.invoke(compGetGO, prov);
+            if (R.takeInvokeException()) continue; // مدمّر/ميت — تخطَّ بأمان
             if (go) {
                 bool active = R.invokeValue<bool>(m_goActiveInHierarchy, go, nullptr, true);
+                if (R.takeInvokeException()) continue; // كائن مدمّر رمى استثناء — تخطَّ
                 if (!active) continue;
             }
         }
+
+        // الـ Transforms: من المقابض المثبتة أولاً، وإلا قراءة مباشرة احتياطية
+        void* rootTr = nullptr;
+        void* headTr = nullptr;
+        if (R.gchandleAvailable()) {
+            if (pi < m_rootHandles.size() && m_rootHandles[pi]) rootTr = R.pinnedTarget(m_rootHandles[pi]);
+            if (pi < m_headHandles.size() && m_headHandles[pi]) headTr = R.pinnedTarget(m_headHandles[pi]);
+        }
+        if (!rootTr) {
+            uintptr_t base = (uintptr_t)prov + m_offSerializedData;
+            rootTr = R.readPtr((void*)base, m_offRoot);
+            if (!headTr) headTr = R.readPtr((void*)base, m_offHead);
+        }
+        if (!rootTr) continue;
+        if (!R.isInstanceOf(rootTr, R.transformClass)) continue;
+        if (headTr && !R.isInstanceOf(headTr, R.transformClass)) headTr = nullptr;
 
         Vector3 feet = R.invokeValue<Vector3>(m_transGetPosition, rootTr, nullptr, Vector3{0, -9999, 0});
         if (feet.y < -9000) continue;

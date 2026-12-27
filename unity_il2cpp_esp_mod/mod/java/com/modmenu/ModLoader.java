@@ -76,11 +76,6 @@ public class ModLoader {
 
                     android.util.Log.i("UnityEspMod",
                             "MOD menu injected into " + activity.getClass().getName());
-                    // تنبيه بصري للتشخيص: إذا ما طلع هذا التنبيه فالحقن ما وصل أصلاً
-                    try {
-                        android.widget.Toast.makeText(activity,
-                                "MOD INJECTED OK", android.widget.Toast.LENGTH_LONG).show();
-                    } catch (Throwable ignored) {}
                 }
             };
 

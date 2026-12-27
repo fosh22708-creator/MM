@@ -225,15 +225,18 @@ public class ModMenu extends FrameLayout {
         TextView closeBtn = new TextView(context);
         closeBtn.setText("✕");
         closeBtn.setTextColor(Color.WHITE);
-        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         closeBtn.setGravity(Gravity.CENTER);
-        closeBtn.setShadowLayer(dp(6), 0, dp(1), Color.BLACK);
-        closeBtn.setPadding(dp(8), dp(4), dp(8), dp(4));
-        FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        GradientDrawable closeBg = new GradientDrawable();
+        closeBg.setShape(GradientDrawable.OVAL);
+        closeBg.setColor(Color.argb(225, 5, 10, 10));
+        closeBg.setStroke(Math.max(1, dp(1)), TEAL);
+        closeBtn.setBackground(closeBg);
+        int closeSize = dp(40);
+        FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(closeSize, closeSize);
         closeLp.gravity = Gravity.TOP | Gravity.END;
-        closeLp.setMargins(0, -dp(18), -dp(4), 0);
+        closeLp.setMargins(0, -dp(12), -dp(12), 0);
         closeBtn.setLayoutParams(closeLp);
         closeBtn.setOnClickListener(new OnClickListener() {
             @Override

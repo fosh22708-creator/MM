@@ -32,7 +32,7 @@ public class ModMenu extends FrameLayout {
 
     private static final int TEAL = Color.rgb(20, 184, 166);
     private static final int TEAL_DARK_TEXT = Color.rgb(4, 47, 42);
-    private static final int PANEL_BG = Color.argb(228, 7, 13, 13);
+    private static final int PANEL_BG = Color.argb(210, 7, 13, 13);
     private static final int DIVIDER = Color.argb(120, 20, 184, 166);
     private static final int TEXT_WHITE = Color.rgb(240, 248, 247);
     private static final int TEXT_DIM = Color.rgb(170, 190, 188);
@@ -148,8 +148,8 @@ public class ModMenu extends FrameLayout {
         wrap.setLayoutParams(wrapLp);
 
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        int panelW = Math.min(dp(520), (int) (dm.widthPixels * 0.66f));
-        int panelH = Math.min(dp(292), (int) (dm.heightPixels * 0.72f));
+        int panelW = Math.min(dp(460), (int) (dm.widthPixels * 0.52f));
+        int panelH = Math.min(dp(320), (int) (dm.heightPixels * 0.80f));
 
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -180,7 +180,7 @@ public class ModMenu extends FrameLayout {
         LinearLayout sidebar = new LinearLayout(context);
         sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(10), dp(12), dp(10), dp(14));
-        sidebar.setLayoutParams(new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.MATCH_PARENT));
+        sidebar.setLayoutParams(new LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView espTab = new TextView(context);
         espTab.setText("ESP");
@@ -275,12 +275,12 @@ public class ModMenu extends FrameLayout {
         // سويتشات الـ ESP
         addSwitchRow(context, content, "Enabled", Settings.enabled, c -> { Settings.enabled = c; Settings.apply(); });
         addSwitchRow(context, content, "Box", Settings.showBox, c -> { Settings.showBox = c; Settings.apply(); });
-        addSwitchRow(context, content, "Player ID (name)", Settings.showName, c -> { Settings.showName = c; Settings.apply(); });
+        addSwitchRow(context, content, "Player ID", Settings.showName, c -> { Settings.showName = c; Settings.apply(); });
         addSwitchRow(context, content, "Health bar", Settings.showHealth, c -> { Settings.showHealth = c; Settings.apply(); });
         addSwitchRow(context, content, "Armor text", Settings.showArmor, c -> { Settings.showArmor = c; Settings.apply(); });
         addSwitchRow(context, content, "Distance", Settings.showDistance, c -> { Settings.showDistance = c; Settings.apply(); });
         addSwitchRow(context, content, "Snap lines", Settings.showLines, c -> { Settings.showLines = c; Settings.apply(); });
-        addSwitchRow(context, content, "Only players (hide NPC)", Settings.onlyPlayers, c -> { Settings.onlyPlayers = c; Settings.apply(); });
+        addSwitchRow(context, content, "Only players", Settings.onlyPlayers, c -> { Settings.onlyPlayers = c; Settings.apply(); });
         addSwitchRow(context, content, "Hide dead", Settings.hideDead, c -> { Settings.hideDead = c; Settings.apply(); });
         addSwitchRow(context, content, "Show yourself", Settings.showSelf, c -> { Settings.showSelf = c; Settings.apply(); });
 
@@ -329,7 +329,7 @@ public class ModMenu extends FrameLayout {
         TextView tv = new TextView(context);
         tv.setText(label);
         tv.setTextColor(TEXT_WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         tv.setLayoutParams(new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(tv);
@@ -363,7 +363,7 @@ public class ModMenu extends FrameLayout {
 
         @Override
         protected void onMeasure(int wSpec, int hSpec) {
-            setMeasuredDimension(dp(44), dp(24));
+            setMeasuredDimension(dp(40), dp(22));
         }
 
         private void setCheckedInternal(boolean v, boolean animate) {
@@ -416,7 +416,7 @@ public class ModMenu extends FrameLayout {
             paint.setColor(lerpColor(TRACK_OFF, TEAL, progress));
             canvas.drawRoundRect(0, 0, w, h, radius, radius, paint);
 
-            float pad = dp(2.5f);
+            float pad = dp(2);
             float knobR = (h - 2 * pad) / 2f;
             float cx = pad + knobR + progress * (w - 2 * pad - 2 * knobR);
             paint.setColor(Color.WHITE);
@@ -466,7 +466,7 @@ public class ModMenu extends FrameLayout {
     private GradientDrawable panelBg() {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(dp(16));
+        g.setCornerRadius(dp(12));
         g.setColor(PANEL_BG);
         g.setStroke(Math.max(1, dp(1)), TEAL);
         return g;

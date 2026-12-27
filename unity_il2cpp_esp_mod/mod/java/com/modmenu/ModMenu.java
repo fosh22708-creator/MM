@@ -160,14 +160,46 @@ public class ModMenu extends FrameLayout {
         panel.setLayoutParams(panelLp);
 
         // شريط العنوان
+        FrameLayout titleBar = new FrameLayout(context);
+        titleBar.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         TextView title = new TextView(context);
         title.setText("OneState ESP  |  v9");
         title.setTextColor(TEXT_WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(8), 0, dp(7));
-        panel.addView(title, new LinearLayout.LayoutParams(
+        title.setPadding(0, dp(9), 0, dp(8));
+        title.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        titleBar.addView(title);
+
+        TextView closeBtn = new TextView(context);
+        closeBtn.setText("✕");
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        closeBtn.setGravity(Gravity.CENTER);
+        GradientDrawable closeBg = new GradientDrawable();
+        closeBg.setShape(GradientDrawable.OVAL);
+        closeBg.setColor(Color.argb(225, 5, 10, 10));
+        closeBg.setStroke(Math.max(1, dp(1)), TEAL);
+        closeBtn.setBackground(closeBg);
+        int closeSize = dp(34);
+        FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(closeSize, closeSize);
+        closeLp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        closeLp.setMargins(0, 0, dp(10), 0);
+        closeBtn.setLayoutParams(closeLp);
+        closeBtn.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                panelWrap.setVisibility(View.GONE);
+                stopLog();
+            }
+        });
+        titleBar.addView(closeBtn);
+
+        panel.addView(titleBar);
         panel.addView(hDivider());
 
         // الجسم: تبويبات يسار + محتوى يمين
@@ -221,31 +253,6 @@ public class ModMenu extends FrameLayout {
         panel.addView(body);
         wrap.addView(panel);
 
-        // زر الإغلاق ✕ (أعلى اليمين، خارج زاوية اللوحة مثل الصورة المرجعية)
-        TextView closeBtn = new TextView(context);
-        closeBtn.setText("✕");
-        closeBtn.setTextColor(Color.WHITE);
-        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        closeBtn.setGravity(Gravity.CENTER);
-        GradientDrawable closeBg = new GradientDrawable();
-        closeBg.setShape(GradientDrawable.OVAL);
-        closeBg.setColor(Color.argb(225, 5, 10, 10));
-        closeBg.setStroke(Math.max(1, dp(1)), TEAL);
-        closeBtn.setBackground(closeBg);
-        int closeSize = dp(40);
-        FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(closeSize, closeSize);
-        closeLp.gravity = Gravity.TOP | Gravity.END;
-        closeLp.setMargins(0, -dp(12), -dp(12), 0);
-        closeBtn.setLayoutParams(closeLp);
-        closeBtn.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                panelWrap.setVisibility(View.GONE);
-                stopLog();
-            }
-        });
-        wrap.addView(closeBtn);
         return wrap;
     }
 
